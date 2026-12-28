@@ -2,9 +2,13 @@ mod commands;
 mod db;
 mod launcher;
 mod models;
+mod services;
 mod sources;
+mod state;
 
-use commands::AppState;
+use services::artwork::IgdbToken;
+use services::hltb::HltbAuth;
+use state::AppState;
 use std::sync::Mutex;
 use tauri::Manager;
 
@@ -17,11 +21,16 @@ pub fn run() {
                 .join("moss");
             std::fs::create_dir_all(&base)?;
             let db_path = base.join("moss.db");
+            let keys_path = base.join("keys.json");
             let conn = db::open(&db_path)
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
             app.manage(AppState {
                 db: Mutex::new(conn),
                 db_path,
+                keys_path,
+                agent: services::http::agent(),
+                hltb_auth: Mutex::new(HltbAuth::default()),
+                igdb_token: Mutex::new(IgdbToken::default()),
             });
             Ok(())
         })
@@ -33,7 +42,15 @@ pub fn run() {
             commands::set_favourite,
             commands::get_settings,
             commands::save_settings,
-            commands::get_recap
+            commands::get_recap,
+            commands::get_game_meta,
+            commands::refresh_library_data,
+            commands::refresh_game_data,
+            commands::get_achievements,
+            commands::get_achievements_summary,
+            commands::get_data_status,
+            commands::save_data_keys,
+            commands::clear_data_keys
         ])
         .run(tauri::generate_context!())
         .expect("error while running Moss");

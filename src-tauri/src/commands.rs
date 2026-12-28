@@ -1,13 +1,13 @@
-use crate::{db, launcher, models::{Game, Recap, Settings}, sources};
+use crate::models::{
+    AchievementsView, AchievementSummaryView, DataStatus, Game, GameMeta, KeysInput, Recap, RefreshReport,
+    Settings,
+};
+use crate::state::AppState;
+use crate::services::{self, keys};
+use crate::{db, launcher, sources};
 use rusqlite::Connection;
-use std::path::PathBuf;
-use std::sync::Mutex;
+use std::collections::HashMap;
 use tauri::State;
-
-pub struct AppState {
-    pub db: Mutex<Connection>,
-    pub db_path: PathBuf,
-}
 
 fn lock<'a>(state: &'a State<'_, AppState>) -> Result<std::sync::MutexGuard<'a, Connection>, String> {
     state.db.lock().map_err(|_| "Database is locked".to_string())
@@ -62,4 +62,79 @@ pub fn save_settings(state: State<'_, AppState>, settings: Settings) -> Result<(
 pub fn get_recap(state: State<'_, AppState>, period: String) -> Result<Recap, String> {
     let conn = lock(&state)?;
     db::get_recap(&conn, &period)
+}
+
+#[tauri::command]
+pub fn get_game_meta(state: State<'_, AppState>) -> Result<HashMap<String, GameMeta>, String> {
+    let conn = lock(&state)?;
+    db::list_meta(&conn)
+}
+
+#[tauri::command]
+pub async fn refresh_library_data(
+    state: State<'_, AppState>,
+    force: bool,
+) -> Result<RefreshReport, String> {
+    services::enrich::refresh(&state, None, force)
+}
+
+#[tauri::command]
+pub async fn refresh_game_data(
+    state: State<'_, AppState>,
+    id: String,
+    force: bool,
+) -> Result<RefreshReport, String> {
+    services::enrich::refresh(&state, Some(&id), force)
+}
+
+#[tauri::command]
+pub fn get_achievements(state: State<'_, AppState>, id: String) -> Result<AchievementsView, String> {
+    let conn = lock(&state)?;
+    let game = db::get_game(&conn, &id)?;
+    let sync = db::get_achievement_sync(&conn, &id)?;
+    let achievements = db::get_achievements(&conn, &id)?;
+    let cfg = keys::load(&state.keys_path);
+    let steam_id = keys::effective_steam_id(&cfg);
+    Ok(AchievementsView {
+        game_id: id,
+        supported: game.store == "steam",
+        has_key: !cfg.steam_api_key.trim().is_empty() && steam_id.is_some(),
+        steam_id,
+        sync,
+        achievements,
+    })
+}
+
+#[tauri::command]
+pub fn get_achievements_summary(state: State<'_, AppState>) -> Result<AchievementSummaryView, String> {
+    let conn = lock(&state)?;
+    let games = db::achievement_summary(&conn)?;
+    let cfg = keys::load(&state.keys_path);
+    let steam_id = keys::effective_steam_id(&cfg);
+    let total_unlocked = games.iter().map(|g| g.unlocked).sum();
+    let total_available = games.iter().map(|g| g.total).sum();
+    Ok(AchievementSummaryView {
+        has_key: !cfg.steam_api_key.trim().is_empty() && steam_id.is_some(),
+        steam_id,
+        total_unlocked,
+        total_available,
+        games,
+    })
+}
+
+#[tauri::command]
+pub fn get_data_status(state: State<'_, AppState>) -> DataStatus {
+    keys::status(&state.keys_path)
+}
+
+#[tauri::command]
+pub fn save_data_keys(state: State<'_, AppState>, input: KeysInput) -> Result<DataStatus, String> {
+    keys::apply_input(&state.keys_path, &input)?;
+    Ok(keys::status(&state.keys_path))
+}
+
+#[tauri::command]
+pub fn clear_data_keys(state: State<'_, AppState>) -> Result<DataStatus, String> {
+    keys::clear_keys(&state.keys_path)?;
+    Ok(keys::status(&state.keys_path))
 }
