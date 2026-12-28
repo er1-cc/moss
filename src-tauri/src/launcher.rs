@@ -85,11 +85,17 @@ pub fn launch(db_path: &Path, conn: &Connection, game: &Game) -> Result<(), Stri
     .map_err(|e| e.to_string())?;
     let session_id = conn.last_insert_rowid();
 
-    let mut child = match Command::new("sh").arg("-c").arg(&game.launch_cmd).spawn() {
+    let (launch_cmd, env) = crate::features::build_launch(conn, game);
+    let mut child = match Command::new("sh")
+        .arg("-c")
+        .arg(&launch_cmd)
+        .envs(env)
+        .spawn()
+    {
         Ok(c) => c,
         Err(e) => {
             let _ = conn.execute("DELETE FROM sessions WHERE id = ?1", params![session_id]);
-            return Err(format!("Could not start '{}': {}", game.launch_cmd, e));
+            return Err(format!("Could not start '{}': {}", launch_cmd, e));
         }
     };
 

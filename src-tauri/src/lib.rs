@@ -1,5 +1,6 @@
 mod commands;
 mod db;
+mod features;
 mod launcher;
 mod models;
 mod services;
@@ -50,7 +51,39 @@ pub fn run() {
             commands::get_achievements_summary,
             commands::get_data_status,
             commands::save_data_keys,
-            commands::clear_data_keys
+            commands::clear_data_keys,
+            features::get_proton_status,
+            features::install_proton_ge,
+            features::get_game_profile,
+            features::save_game_profile,
+            features::open_prefix,
+            features::run_winecfg,
+            features::install_dll,
+            features::get_overlay_config,
+            features::save_overlay_config,
+            features::list_plugins,
+            features::set_plugin_enabled,
+            features::open_plugins_folder,
+            features::get_controllers,
+            features::backup_saves,
+            features::list_backups,
+            features::restore_backup,
+            features::delete_backup,
+            features::search_cover_options,
+            features::set_game_cover,
+            features::get_launch_preview,
+            features::get_collections,
+            features::create_collection,
+            features::delete_collection,
+            features::set_collection_game,
+            features::get_game_tags,
+            features::save_game_tags,
+            features::export_library_json,
+            features::import_library_json,
+            features::get_cloud_status,
+            features::cloud_push,
+            features::cloud_pull,
+            features::check_for_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running Moss");
