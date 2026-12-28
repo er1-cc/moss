@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLibrary } from '../stores/library';
-import type { Game, Store } from '../types';
+import {
+  createCollection,
+  getCollections,
+  getGameTags,
+  saveGameTags,
+  setCollectionGame,
+} from '../lib/tauri';
+import type { Collection, Game, Store } from '../types';
 
 type FilterKey = 'all' | 'favourites' | 'hidden' | Store;
 type SortKey = 'name' | 'playtime' | 'lastplayed' | 'hltb' | 'store';
@@ -14,6 +21,7 @@ const filters: Array<{ key: FilterKey; label: string }> = [
   { key: 'lutris', label: 'Lutris' },
   { key: 'heroic', label: 'Heroic' },
   { key: 'desktop', label: 'Desktop' },
+  { key: 'emulator', label: 'Emulators' },
 ];
 
 function initials(name: string) {
@@ -38,7 +46,29 @@ export default function Library() {
   const [sort, setSort] = useState<SortKey>('name');
   const [msg, setMsg] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
+  const [collections, setCollections] = useState<Collection[]>([]);
+  const [tags, setTags] = useState<Record<string, string[]>>({});
+  const [collectionFilter, setCollectionFilter] = useState<string>('all');
+  const [editGame, setEditGame] = useState<Game | null>(null);
+  const [tagInput, setTagInput] = useState('');
+  const [editCols, setEditCols] = useState<number[]>([]);
+  const [newCol, setNewCol] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
   const navigate = useNavigate();
+
+  async function reloadTaxonomy() {
+    try {
+      const [c, t] = await Promise.all([getCollections(), getGameTags()]);
+      setCollections(c);
+      setTags(t);
+    } catch {
+      // Collections are optional; the library still works without them.
+    }
+  }
+
+  useEffect(() => {
+    void reloadTaxonomy();
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -68,10 +98,19 @@ export default function Library() {
   const hiddenCount = games.filter((g) => g.hidden).length;
   const visibleCount = games.length - hiddenCount;
 
+  const activeCollection =
+    collectionFilter === 'all' ? null : collections.find((c) => String(c.id) === collectionFilter) ?? null;
+
   const list = games
     .filter((g) => {
-      const q = g.name.toLowerCase().includes(query.trim().toLowerCase());
-      if (!q) return false;
+      const q = query.trim().toLowerCase();
+      const match =
+        !q ||
+        g.name.toLowerCase().includes(q) ||
+        g.store.toLowerCase().includes(q) ||
+        (tags[g.id] ?? []).some((t) => t.toLowerCase().includes(q));
+      if (!match) return false;
+      if (activeCollection && !activeCollection.game_ids.includes(g.id)) return false;
       if (filter === 'hidden') return g.hidden;
       if (g.hidden) return false;
       if (filter === 'favourites') return g.favourite;
@@ -122,6 +161,21 @@ export default function Library() {
           </p>
         </div>
         <div className="row">
+          {collections.length > 0 && (
+            <select
+              className="sortsel"
+              value={collectionFilter}
+              onChange={(e) => setCollectionFilter(e.target.value)}
+              aria-label="Filter by collection"
+            >
+              <option value="all">Collection: All</option>
+              {collections.map((c) => (
+                <option key={c.id} value={String(c.id)}>
+                  {c.name} ({c.game_ids.length})
+                </option>
+              ))}
+            </select>
+          )}
           <select className="sortsel" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sort games">
             <option value="name">Sort: Name</option>
             <option value="playtime">Sort: Play time</option>
@@ -275,6 +329,20 @@ export default function Library() {
             >
               Refresh data
             </button>
+            <button
+              className="ctx-item"
+              role="menuitem"
+              onClick={() => {
+                setMenu(null);
+                setEditGame(g);
+                setTagInput((tags[g.id] ?? []).join(', '));
+                setEditCols(collections.filter((c) => c.game_ids.includes(g.id)).map((c) => c.id));
+                setNewCol('');
+                setEditError(null);
+              }}
+            >
+              Edit tags and collections...
+            </button>
             <div className="ctx-sep" />
             <button
               className="ctx-item"
@@ -286,6 +354,111 @@ export default function Library() {
           </div>
         );
       })()}
+
+      {editGame && (
+        <div
+          className="modal-back"
+          onClick={() => setEditGame(null)}
+          role="presentation"
+        >
+          <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Edit tags and collections">
+            <h2 style={{ marginBottom: 4 }}>{editGame.name}</h2>
+            <p className="note" style={{ marginTop: 0 }}>Tags and collections for this game.</p>
+            {editError && <p className="error">{editError}</p>}
+            <div className="field">
+              <div>
+                <label>Tags</label>
+                <div className="hint">Separate tags with commas. Tags also work in library search.</div>
+              </div>
+              <input
+                className="inp"
+                value={tagInput}
+                placeholder="favourite, co-op, short"
+                onChange={(e) => setTagInput(e.target.value)}
+                aria-label="Game tags"
+              />
+            </div>
+            <div style={{ marginTop: 12 }}>
+              <label style={{ fontSize: 13 }}>Collections</label>
+              {collections.length === 0 && <p className="note" style={{ margin: '6px 0' }}>No collections yet.</p>}
+              <div className="chips" style={{ marginTop: 8 }}>
+                {collections.map((c) => {
+                  const on = editCols.includes(c.id);
+                  return (
+                    <button
+                      key={c.id}
+                      className={'chip' + (on ? ' on' : '')}
+                      onClick={() =>
+                        setEditCols((prev) => (on ? prev.filter((id) => id !== c.id) : [...prev, c.id]))
+                      }
+                    >
+                      {on ? '✓ ' : ''}{c.name}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
+                <input
+                  className="inp"
+                  value={newCol}
+                  placeholder="New collection name"
+                  onChange={(e) => setNewCol(e.target.value)}
+                  aria-label="New collection name"
+                />
+                <button
+                  className="btn"
+                  disabled={!newCol.trim()}
+                  onClick={() => {
+                    void (async () => {
+                      try {
+                        setEditError(null);
+                        const c = await createCollection(newCol.trim());
+                        setCollections((prev) =>
+                          [...prev.filter((x) => x.id !== c.id), c].sort((a, b) => a.name.localeCompare(b.name)),
+                        );
+                        setEditCols((prev) => (prev.includes(c.id) ? prev : [...prev, c.id]));
+                        setNewCol('');
+                      } catch (e) {
+                        setEditError(String(e));
+                      }
+                    })();
+                  }}
+                >
+                  Create
+                </button>
+              </div>
+            </div>
+            <div className="row" style={{ marginTop: 18, justifyContent: 'flex-end' }}>
+              <button className="btn" onClick={() => setEditGame(null)}>Cancel</button>
+              <button
+                className="btn primary"
+                onClick={() => {
+                  if (!editGame) return;
+                  const g = editGame;
+                  const tagList = tagInput.split(',').map((t) => t.trim()).filter(Boolean);
+                  void (async () => {
+                    try {
+                      setEditError(null);
+                      await saveGameTags(g.id, tagList);
+                      for (const c of collections) {
+                        const on = editCols.includes(c.id);
+                        const was = c.game_ids.includes(g.id);
+                        if (on !== was) await setCollectionGame(c.id, g.id, on);
+                      }
+                      await reloadTaxonomy();
+                      setEditGame(null);
+                    } catch (e) {
+                      setEditError(e);
+                    }
+                  })();
+                }}
+              >
+                Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
