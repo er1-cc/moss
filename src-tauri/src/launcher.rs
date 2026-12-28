@@ -86,6 +86,10 @@ pub fn launch(db_path: &Path, conn: &Connection, game: &Game) -> Result<(), Stri
     let session_id = conn.last_insert_rowid();
 
     let (launch_cmd, env) = crate::features::build_launch(conn, game);
+    if let Err(e) = crate::features::run_pre_launch_actions(conn) {
+        let _ = conn.execute("DELETE FROM sessions WHERE id = ?1", params![session_id]);
+        return Err(e);
+    }
     let mut child = match Command::new("sh")
         .arg("-c")
         .arg(&launch_cmd)

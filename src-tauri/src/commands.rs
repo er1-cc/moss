@@ -29,8 +29,14 @@ pub fn list_games(state: State<'_, AppState>) -> Result<Vec<Game>, String> {
 
 #[tauri::command]
 pub fn launch_game(state: State<'_, AppState>, id: String) -> Result<(), String> {
+    let game = {
+        let conn = lock(&state)?;
+        let game = db::get_game(&conn, &id)?;
+        let _ = db::get_profile(&conn, &id);
+        game
+    };
+    crate::features::ensure_virtual_pad(&state, &id);
     let conn = lock(&state)?;
-    let game = db::get_game(&conn, &id)?;
     launcher::launch(&state.db_path, &conn, &game)
 }
 
@@ -95,10 +101,18 @@ pub fn get_achievements(state: State<'_, AppState>, id: String) -> Result<Achiev
     let achievements = db::get_achievements(&conn, &id)?;
     let cfg = keys::load(&state.keys_path);
     let steam_id = keys::effective_steam_id(&cfg);
+    let is_steam = game.store == "steam";
+    let is_emu = game.store == "emulator";
     Ok(AchievementsView {
         game_id: id,
-        supported: game.store == "steam",
-        has_key: !cfg.steam_api_key.trim().is_empty() && steam_id.is_some(),
+        supported: is_steam || is_emu,
+        has_key: if is_steam {
+            !cfg.steam_api_key.trim().is_empty() && steam_id.is_some()
+        } else if is_emu {
+            keys::retroachievements_configured(&cfg)
+        } else {
+            false
+        },
         steam_id,
         sync,
         achievements,

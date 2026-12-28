@@ -4,7 +4,7 @@
 
 Moss finds your games for you, tells you how long they take, and lets you play them your way - with a calm frosted-glass UI.
 
-> **Status:** Working Tauri app. Phases 1 and 2 are in. Most of Phases 3 and 4 are in: Proton tools, MangoHud overlay, performance profiles, save backups, rclone cloud sync, emulator ROM scan, themes and simple env plugins. Virtual controller output and translations are not done yet.
+> **Status:** Working Tauri app. Phases 1 to 4 are in: library and real game data, Proton tools, MangoHud overlay, performance profiles, save backups, rclone cloud sync, emulator ROM scan, themes, plugins with actions, mod manager, screenshots, virtual controller output, RetroAchievements, shareable collection files, player history, update install, and English / German UI labels.
 
 **Website:** https://er1-cc.github.io/moss/ (enable GitHub Pages: Deploy from branch, main, /docs)
 
@@ -25,16 +25,16 @@ Moss finds your games for you, tells you how long they take, and lets you play t
 - **Achievements (real data only)** - Moss never invents achievements. Steam games: Moss reads real achievement data from Steam (Steam Web API) and adds icons, text and unlock rates from SteamDB. Unlocking happens in Steam when you play. Moss shows your real unlocks. Non-Steam games: Moss shows achievements only if a real source has them (Epic/GOG via Heroic, RetroAchievements for emulators). If no real source exists, Moss shows no achievements for that game. Moss caches real data locally. No dummy or made-up achievements.
 - Custom overlay - FPS, frame time, CPU/GPU, temps, clock - move, resize, toggle (MangoHud-style)
 - Frosted-glass UI - blur, transparency, accent color, themes
-- Auto update - background updates + GitHub Releases
+- Auto update - check GitHub Releases and download / install the new AppImage or .deb from Settings
 - **Proton/Wine manager** - install Proton-GE and UMU, per-game prefix, per-game Proton version, launch options, install missing DLLs
-- **Controller emulator** - DualSense / DS4 style and Xbox style virtual controllers, remap buttons, dead-zone, vibration, one profile per game
+- **Controller emulator** - DualSense / DS4 style and Xbox style virtual controllers, remap buttons (A/B, X/Y), dead-zone, vibration setting, one profile per game. The virtual pad uses Linux uinput and needs access to the controller device and /dev/uinput.
 - **Cover art** - SteamGridDB + IGDB art, local cache, one-click fix for wrong covers, good for non-Steam games
 - **Performance profiles** - MangoHud profiles, GameMode, CPU governor, HDR hints. One profile per game, auto-applied on launch
-- **Library tools** - collections, tags, favourites, search, sort by play time or HLTB time, export/import as JSON
+- **Library tools** - collections, tags, favourites, search, sort by play time or HLTB time, export/import as JSON, shareable collection JSON files
 - **Play time and recap** - Moss tracks play time for every game. A Recap screen shows each month and each year: total hours played, games played, achievements unlocked, most played game, new games added, and a compare to the month or year before. Built from your real play sessions.
-- **Saves and backups** - screenshot manager, save backup to a folder or cloud (rclone), restore in one click
-- **Emulator support** - RetroArch and other emulators as game sources (later phase)
-- **Mods, plugins, themes** - plugin system and theme marketplace (later phase)
+- **Saves and backups** - save backup to a folder or cloud (rclone), restore in one click, per-game screenshots
+- **Emulator support** - RetroArch and other emulators as game sources, with RetroAchievements progress for matched ROM titles
+- **Mods, plugins, themes** - per-game mod manager that copies enabled mods into a game mod folder, plugins with env values and runnable / before-launch actions, built-in themes and custom theme JSON files
 
 ## Roadmap
 
@@ -43,14 +43,14 @@ Moss finds your games for you, tells you how long they take, and lets you play t
 | 0 - Design | This page. Agree features, look and tech. |
 | 1 - MVP | Detect Steam + Lutris + Heroic games, launch, library grid, frosted UI, cover art |
 | 2 - Data | Done: HowLongToBeat, Steam chart stats, SteamGridDB / IGDB covers and cover picker, search, tags and collections, play time, recap (month / year), real achievements |
-| 3 - Power | Proton-GE install and prefix tools, MangoHud overlay, performance profiles, save backups, .deb / AppImage build config, update check. Not active: virtual controller output and automatic update install |
-| 4 - Polish | Themes (Mono, Light, Nord, Sepia), simple env plugins, RetroArch ROM scan, rclone cloud sync, JSON export / import. Not started: translations |
+| 3 - Power | Done: Proton-GE install and prefix tools, non-Steam Proton launch, MangoHud overlay, performance profiles, save backups, .deb / AppImage build config, update check and install, virtual controller output |
+| 4 - Polish | Done: themes (Mono, Light, Nord, Sepia, custom theme files), plugins with actions, RetroArch ROM scan, RetroAchievements, rclone cloud sync and setup guide, JSON export / import, mod manager, screenshots, collection files, player history, English / German labels |
 
 ## Proposed tech (locked)
 
 - App: Tauri 2 (Rust + web UI)
 - UI: TypeScript + React (locked)
-- Data: SQLite locally, cached API results, keys in system keyring
+- Data: SQLite locally, cached API results, keys in an owner-only local keys.json file
 - Distribute: GitHub Releases (.AppImage, .deb, Flatpak to Flathub)
 
 ## GitHub Pages

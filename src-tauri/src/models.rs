@@ -41,6 +41,7 @@ pub struct Settings {
     pub blur: bool,
     pub density: String,
     pub onboarded: bool,
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -51,6 +52,7 @@ impl Default for Settings {
             blur: true,
             density: "comfortable".to_string(),
             onboarded: false,
+            language: "en".to_string(),
         }
     }
 }
@@ -178,6 +180,8 @@ pub struct DataStatus {
     pub has_steamgriddb_key: bool,
     pub igdb_client_id: String,
     pub has_igdb_secret: bool,
+    pub ra_username: String,
+    pub has_ra_key: bool,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
@@ -191,6 +195,10 @@ pub struct KeysInput {
     pub igdb_client_id: Option<String>,
     #[serde(default)]
     pub igdb_client_secret: Option<String>,
+    #[serde(default)]
+    pub ra_username: Option<String>,
+    #[serde(default)]
+    pub ra_api_key: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
@@ -215,6 +223,11 @@ pub struct GameProfile {
     pub controller_layout: String,
     pub controller_deadzone: i64,
     pub controller_vibration: bool,
+    pub controller_remap: String,
+    pub controller_device: String,
+    pub virtual_pad: bool,
+    pub mod_dir: String,
+    pub proton_exe: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -308,6 +321,63 @@ pub struct PluginInfo {
     pub description: String,
     pub enabled: bool,
     pub env_count: usize,
+    pub actions: Vec<PluginActionInfo>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct PluginActionInfo {
+    pub label: String,
+    pub command: String,
+    pub show_in_menu: bool,
+    pub before_launch: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct ThemeInfo {
+    pub id: String,
+    pub name: String,
+    pub custom: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct ThemeVars {
+    pub bg: String,
+    pub bg_glow: String,
+    pub panel: String,
+    pub panel_strong: String,
+    pub line: String,
+    pub text: String,
+    pub muted: String,
+    pub accent_ink: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct ScreenshotInfo {
+    pub name: String,
+    pub created_at: i64,
+    pub bytes: i64,
+    pub data_url: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct ModInfo {
+    pub folder: String,
+    pub files: i64,
+    pub bytes: i64,
+    pub enabled: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct PlayerPoint {
+    pub at: i64,
+    pub players: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct CollectionFile {
+    pub version: u32,
+    pub name: String,
+    pub game_ids: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
@@ -323,6 +393,7 @@ pub struct UpdateInfo {
 pub struct LaunchPreview {
     pub command: String,
     pub env: Vec<String>,
+    pub actions: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
