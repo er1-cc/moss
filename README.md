@@ -10,37 +10,38 @@ Moss finds your games for you, tells you how long they take, and lets you play t
 
 ## Decided
 
-- **App:** Tauri 2 (Rust + web UI) - small, fast, native blur, tray, updater
+- **App:** Tauri 2 (Rust + web UI)
 - **UI:** TypeScript + React (locked)
-- **Launchers:** Steam, Lutris, Heroic (Epic / GOG). Other sources later.
+- **Launchers:** Steam, Lutris, Heroic (Epic / GOG)
 - **License:** MIT
 - **Cloud sync (locked):** No Moss account and no Moss cloud server. Saves and library sync to your own cloud with rclone, or export/import as JSON. You keep your data. Moss costs nothing to run.
 
 ## Core features
 
-- Auto game detection - Steam, Lutris, Heroic, .desktop files, custom folders. No manual adding.
+- Auto game detection - Steam, Lutris, Heroic, .desktop files, custom folders
 - HowLongToBeat - Main Story / Main + Extra / Completionist time on each card
 - SteamDB - achievements, peak players, price history, tags (cached locally)
-- **Achievements (real data only)** - Moss never invents achievements. Steam games: Moss reads real achievement data from Steam (Steam Web API) and adds icons, text and unlock rates from SteamDB. Unlocking happens in Steam when you play. Moss shows your real unlocks. Non-Steam games: Moss shows achievements only if a real source has them (Epic/GOG via Heroic, RetroAchievements for emulators). If no real source exists, Moss shows no achievements for that game. Moss caches real data locally. No dummy or made-up achievements.
+- Achievements (real data only) - Moss never invents achievements. Steam: real Steam Web API data + SteamDB icons, text, unlock rates. Unlock in Steam. Non-Steam: only real sources (Epic/GOG via Heroic, RetroAchievements). No source = no achievements shown.
 - Custom overlay - FPS, frame time, CPU/GPU, temps, clock - move, resize, toggle (MangoHud-style)
 - Frosted-glass UI - blur, transparency, accent color, themes
 - Auto update - background updates + GitHub Releases
-- **Proton/Wine manager** - install Proton-GE and UMU, per-game prefix, per-game Proton version, launch options, install missing DLLs
-- **Controller emulator** - DualSense / DS4 style and Xbox style virtual controllers, remap buttons, dead-zone, vibration, one profile per game
-- **Cover art** - SteamGridDB + IGDB art, local cache, one-click fix for wrong covers, good for non-Steam games
-- **Performance profiles** - MangoHud profiles, GameMode, CPU governor, HDR hints. One profile per game, auto-applied on launch
-- **Library tools** - collections, tags, favourites, search, sort by play time or HLTB time, export/import as JSON
-- **Saves and backups** - play-time tracking, screenshot manager, save backup to a folder or cloud (rclone), restore in one click
-- **Emulator support** - RetroArch and other emulators as game sources (later phase)
-- **Mods, plugins, themes** - plugin system and theme marketplace (later phase)
+- Proton/Wine manager - Proton-GE and UMU, per-game prefix and version, launch options, missing DLLs
+- Controller emulator - DualSense / DS4 style and Xbox style virtual controllers, remap, dead-zone, vibration, one profile per game
+- Cover art - SteamGridDB + IGDB art, local cache, one-click fix for wrong covers
+- Performance profiles - MangoHud profiles, GameMode, CPU governor, HDR hints, per game
+- Library tools - collections, tags, favourites, search, sort, export/import JSON
+- **Play time and recap** - Moss tracks play time for every game. A Recap screen shows each month and each year: total hours played, games played, achievements unlocked, most played game, new games added, and a compare to the month or year before. Built from your real play sessions.
+- Saves and backups - screenshot manager, save backup with rclone, restore in one click
+- Emulator support - RetroArch and other emulators as game sources (later phase)
+- Mods, plugins, themes - plugin system and theme marketplace (later phase)
 
 ## Roadmap
 
 | Phase | What |
 |---|---|
-| 0 - Design | This page. Tech and features are now decided. |
-| 1 - MVP | Detect Steam + Lutris + Heroic games, launch, library grid, frosted UI, cover art |
-| 2 - Data | HowLongToBeat, SteamDB, SteamGridDB, search, play time, collections, real achievements |
+| 0 - Design | This page. Tech and features decided. Phase 1 design done (screens, layout, file tree). |
+| 1 - MVP | Detect Steam + Lutris + Heroic games, launch, library grid, frosted UI, cover art, play time |
+| 2 - Data | HowLongToBeat, SteamDB, SteamGridDB, search, collections, recap (month / year), real achievements |
 | 3 - Power | Proton/Wine manager, controller emulator, overlay, performance profiles, AppImage/.deb/Flatpak, auto update, save backups, cloud sync |
 | 4 - Polish | Themes, plugins, emulator support, translations |
 
@@ -50,6 +51,11 @@ Moss finds your games for you, tells you how long they take, and lets you play t
 - UI: TypeScript + React
 - Data: SQLite locally, cached API results, keys in system keyring
 - Distribute: GitHub Releases (.AppImage, .deb, Flatpak to Flathub)
+
+## Design docs
+
+- docs/design.md - Phase 1 spec: screens, layout, Tauri 2 + React file structure
+- docs/phase1.html - visual mockup
 
 ## GitHub Pages
 
