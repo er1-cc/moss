@@ -4,15 +4,67 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>Moss - Linux Game Launcher</title>
+<meta name="description" content="Moss is a fast, beautiful Linux game launcher with auto game detection, HowLongToBeat, SteamDB, overlay and frosted-glass UI." />
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-<h1>moss - Linux Game Launcher</h1>
-<p>Tauri 2 (Rust) + React. Steam, Lutris, Heroic. MIT License.</p>
-<h2>New: Achievement unlocking</h2>
-<p>Steam achievements unlock in Steam and Moss shows them. Non-Steam games get Moss achievements that unlock in the app when you do the task in-game. Manual unlock and re-lock for testing.</p>
-<h2>Cloud sync - decided</h2>
-<p>No Moss account, no Moss server. Sync saves and library to your own cloud with rclone, or export/import JSON.</p>
-<p>Full plan is in README.md on GitHub: github.com/er1-cc/moss</p>
+<div class="bg"></div>
+<header class="nav">
+  <a class="logo" href="#">moss</a>
+  <nav><a href="#features">Features</a><a href="#roadmap">Roadmap</a><a href="#stack">Tech plan</a><a class="btn" href="https://github.com/er1-cc/moss">GitHub</a></nav>
+</header>
+<main>
+<section class="hero panel">
+  <div>
+    <p class="eyebrow">LINUX - OPEN SOURCE - IN DESIGN</p>
+    <h1>All your games.<br/>One calm place.</h1>
+    <p class="lead">Moss is a Linux game launcher that finds your games for you, tells you how long they take, and lets you play them your way.</p>
+    <div class="actions"><a class="btn big" href="#roadmap">See the plan</a><a class="btn ghost big" href="#features">Explore features</a></div>
+    <ul class="chips"><li>Steam</li><li>Lutris</li><li>Heroic</li><li>Flatpak</li><li>itch.io</li><li>Emulators</li></ul>
+  </div>
+</section>
+<section id="features">
+  <h2>What Moss will do</h2>
+  <p class="sub">All features are now Core. Moss supports Steam, Lutris and Heroic. App: Tauri 2 in Rust + React. License: MIT.</p>
+  <div class="grid">
+    <article class="card"><h3>Auto game detection</h3><p>Steam, Lutris, Heroic (Epic/GOG), .desktop files.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>HowLongToBeat</h3><p>Main Story, Main + Extra, Completionist times.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>SteamDB</h3><p>Achievements, peak players, price history, tags.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Achievement unlocking</h3><p>Steam achievements unlock in Steam and Moss shows them. Non-Steam games get Moss achievements. Moss unlocks them in the app when you do the task in-game. Manual unlock and re-lock for testing.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Custom overlay</h3><p>FPS, frame time, CPU/GPU, temps, clock.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Frosted-glass UI</h3><p>Blur, transparency, accent color, themes.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Auto update</h3><p>Background updates + GitHub Releases.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Proton and Wine manager</h3><p>Proton-GE, UMU, per-game prefix and version.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Controller emulator</h3><p>DualSense (DS4) and Xbox style virtual controllers. Remap, dead-zone, vibration, per-game profiles.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Cover art</h3><p>SteamGridDB + IGDB, local cache.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Performance profiles</h3><p>MangoHud, GameMode, CPU governor, HDR.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Library tools</h3><p>Collections, tags, favourites, search, export/import JSON.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Saves and backups</h3><p>Play time, screenshots, rclone backup.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Emulator support</h3><p>RetroArch and other emulators. Later phase.</p><span class="tag">Later</span></article>
+    <article class="card"><h3>Mods, plugins, themes</h3><p>Plugin system. Later phase.</p><span class="tag">Later</span></article>
+  </div>
+</section>
+<section id="roadmap" class="panel">
+  <h2>Roadmap</h2>
+  <div class="steps">
+    <div><b>Phase 0 - Design</b><p>Tech and features decided.</p></div>
+    <div><b>Phase 1 - MVP</b><p>Detect Steam, Lutris, Heroic. Launch. Grid. Frosted UI. Cover art.</p></div>
+    <div><b>Phase 2 - Data</b><p>HowLongToBeat, SteamDB, SteamGridDB. Search, collections, play time, achievements unlocking.</p></div>
+    <div><b>Phase 3 - Power</b><p>Proton, controller, overlay, perf profiles, AppImage/.deb/Flatpak, auto update, saves, cloud sync with rclone.</p></div>
+    <div><b>Phase 4 - Polish</b><p>Themes, plugins, emulators, translations.</p></div>
+  </div>
+</section>
+<section id="stack">
+  <h2>Tech stack - decided</h2>
+  <div class="grid two">
+    <article class="card"><h3>App</h3><p><b>Tauri 2</b> in Rust.</p></article>
+    <article class="card"><h3>UI</h3><p><b>TypeScript + React.</b> React has more ready-made helpers. Svelte writes less code and makes smaller apps, but has fewer helpers.</p></article>
+    <article class="card"><h3>Cloud sync</h3><p>No Moss account, no Moss server. Use rclone to your own cloud, or JSON export/import. Phase 3.</p></article>
+    <article class="card"><h3>Distribute</h3><p>GitHub Releases: AppImage, .deb, Flatpak.</p></article>
+  </div>
+</section>
+</main>
+<footer><span>moss - MIT License - github.com/er1-cc/moss</span></footer>
+<script src="script.js"></script>
 </body>
 </html>
