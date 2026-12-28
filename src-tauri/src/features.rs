@@ -1,9 +1,11 @@
 use crate::db;
 use crate::models::{
-    BackupInfo, CloudStatus, Collection, ControllerDevice, CoverOption, Game, GameProfile,
-    LaunchPreview, OverlayConfig, PluginInfo, ProtonStatus, ProtonTool, Settings, UpdateInfo,
+    BackupInfo, CloudStatus, Collection, CollectionFile, ControllerDevice, CoverOption, Game,
+    GameProfile, LaunchPreview, ModInfo, OverlayConfig, PlayerPoint, PluginActionInfo, PluginInfo,
+    ProtonStatus, ProtonTool, ScreenshotInfo, Settings, ThemeInfo, ThemeVars, UpdateInfo,
 };
 use crate::services::{artwork, keys, now_secs};
+use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use crate::state::AppState;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -13,6 +15,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::Duration;
 use tauri::State;
 
 fn which(bin: &str) -> Option<PathBuf> {
@@ -406,6 +409,19 @@ pub fn save_overlay_config(state: State<'_, AppState>, config: OverlayConfig) ->
 
 // ---------- Plugins ----------
 
+#[derive(Deserialize, Clone)]
+struct PluginAction {
+    #[serde(default)]
+    label: String,
+    command: String,
+    #[serde(default)]
+    args: Vec<String>,
+    #[serde(default)]
+    show_in_menu: bool,
+    #[serde(default)]
+    before_launch: bool,
+}
+
 #[derive(Deserialize)]
 struct PluginManifest {
     #[serde(default)]
@@ -416,6 +432,8 @@ struct PluginManifest {
     description: String,
     #[serde(default)]
     env: HashMap<String, String>,
+    #[serde(default)]
+    actions: Vec<PluginAction>,
 }
 
 fn plugins_dir() -> PathBuf {
@@ -449,12 +467,23 @@ fn read_plugins(conn: Option<&Connection>) -> Vec<PluginInfo> {
             manifest.name.trim().to_string()
         };
         let enabled = conn.map(|c| db::plugin_enabled(c, &name)).unwrap_or(true);
+        let actions = manifest
+            .actions
+            .iter()
+            .map(|a| PluginActionInfo {
+                label: if a.label.trim().is_empty() { a.command.clone() } else { a.label.clone() },
+                command: a.command.clone(),
+                show_in_menu: a.show_in_menu,
+                before_launch: a.before_launch,
+            })
+            .collect();
         out.push(PluginInfo {
             name,
             version: manifest.version,
             description: manifest.description,
             enabled,
             env_count: manifest.env.len(),
+            actions,
         });
     }
     out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
@@ -492,6 +521,93 @@ fn plugin_env(conn: &Connection) -> Vec<(String, String)> {
         }
     }
     out
+}
+
+fn enabled_plugin_manifests(conn: &Connection) -> Vec<(String, PluginManifest)> {
+    let mut out = Vec::new();
+    let dir = plugins_dir();
+    let entries = match fs::read_dir(&dir) {
+        Ok(e) => e,
+        Err(_) => return out,
+    };
+    for e in entries.flatten() {
+        let p = e.path();
+        let manifest: PluginManifest = match fs::read_to_string(p.join("plugin.json"))
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+        {
+            Some(m) => m,
+            None => continue,
+        };
+        let folder = e.file_name().to_string_lossy().to_string();
+        let name = if manifest.name.trim().is_empty() { folder } else { manifest.name.trim().to_string() };
+        if db::plugin_enabled(conn, &name) {
+            out.push((name, manifest));
+        }
+    }
+    out
+}
+
+fn run_action(cmd: &str, args: &[String], env: &[(String, String)]) -> Result<String, String> {
+    if cmd.trim().is_empty() {
+        return Err("Plugin action has an empty command.".to_string());
+    }
+    let output = Command::new(cmd)
+        .args(args)
+        .envs(env.iter().cloned())
+        .output()
+        .map_err(|e| format!("Could not run plugin command '{}': {}", cmd, e))?;
+    if !output.status.success() {
+        let err = String::from_utf8_lossy(&output.stderr);
+        let line = err.lines().last().unwrap_or("command failed").trim();
+        return Err(format!("Plugin command '{}' failed: {}", cmd, line));
+    }
+    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if text.chars().count() > 400 {
+        Ok(text.chars().take(400).collect::<String>() + "...")
+    } else {
+        Ok(text)
+    }
+}
+
+#[tauri::command]
+pub fn run_plugin_action(state: State<'_, AppState>, plugin: String, index: usize) -> Result<String, String> {
+    let (action, env) = {
+        let conn = lock(&state)?;
+        let list = enabled_plugin_manifests(&conn);
+        let (_, manifest) = list
+            .into_iter()
+            .find(|(n, _)| n == &plugin)
+            .ok_or_else(|| format!("Plugin '{}' is not enabled or not found", plugin))?;
+        let action = manifest
+            .actions
+            .get(index)
+            .cloned()
+            .ok_or_else(|| "Plugin action not found".to_string())?;
+        let mut env: Vec<(String, String)> = manifest.env.into_iter().collect();
+        env.sort_by(|a, b| a.0.cmp(&b.0));
+        (action, env)
+    };
+    let out = run_action(&action.command, &action.args, &env)?;
+    if out.is_empty() {
+        Ok("Plugin action finished.".to_string())
+    } else {
+        Ok(out)
+    }
+}
+
+pub fn run_pre_launch_actions(conn: &Connection) -> Result<(), String> {
+    let env: Vec<(String, String)> = enabled_plugin_manifests(conn)
+        .into_iter()
+        .flat_map(|(_, m)| m.env.into_iter().collect::<Vec<_>>())
+        .collect();
+    for (name, manifest) in enabled_plugin_manifests(conn) {
+        for action in manifest.actions.iter().filter(|a| a.before_launch) {
+            run_action(&action.command, &action.args, &env)
+                .map_err(|e| format!("Before-launch action from plugin '{}' failed: {}", name, e))?;
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -783,6 +899,80 @@ pub fn set_game_cover(state: State<'_, AppState>, id: String, url: Option<String
 
 // ---------- Launch planning ----------
 
+fn shell_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+fn find_windows_exe(dir: &str) -> Option<PathBuf> {
+    fn walk(dir: &Path, depth: usize, best: &mut Option<PathBuf>) {
+        if depth > 3 {
+            return;
+        }
+        let entries = match fs::read_dir(dir) {
+            Ok(e) => e,
+            Err(_) => return,
+        };
+        let mut names: Vec<_> = entries.flatten().collect();
+        names.sort_by_key(|e| e.file_name());
+        for e in names {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, depth + 1, best);
+            } else if p.extension().and_then(|x| x.to_str()).map(|x| x.eq_ignore_ascii_case("exe")).unwrap_or(false) {
+                let n = p.file_name().and_then(|x| x.to_str()).unwrap_or("").to_lowercase();
+                let skip = ["unins", "setup", "vcredist", "redist", "crash", "report", "config", "launcher"]
+                    .iter()
+                    .any(|k| n.contains(k));
+                if !skip {
+                    if best.as_ref().map_or(true, |b| p.components().count() < b.components().count()) {
+                        *best = Some(p);
+                    }
+                }
+            }
+        }
+    }
+    let root = expand_tilde(dir);
+    if !root.is_dir() {
+        return None;
+    }
+    let mut best = None;
+    walk(&root, 0, &mut best);
+    best
+}
+
+fn proton_exe_for(game: &Game, profile: &GameProfile) -> Option<PathBuf> {
+    let explicit = profile.proton_exe.trim();
+    if !explicit.is_empty() {
+        let p = expand_tilde(explicit);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    let cmd = game.launch_cmd.trim().trim_matches('\'').trim_matches('"');
+    if cmd.to_lowercase().ends_with(".exe") {
+        let p = PathBuf::from(cmd);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
+    find_windows_exe(&game.install_dir)
+}
+
+fn proton_launch_base(game: &Game, profile: &GameProfile, env: &mut Vec<(String, String)>) -> Option<String> {
+    if game.store == "steam" || profile.proton_name.trim().is_empty() {
+        return None;
+    }
+    let tool = selected_tool(profile).ok()?;
+    let exe = proton_exe_for(game, profile)?;
+    let pfx = prefix_dir(&game.id);
+    if fs::create_dir_all(&pfx).is_err() {
+        return None;
+    }
+    env.push(("STEAM_COMPAT_DATA_PATH".to_string(), pfx.to_string_lossy().to_string()));
+    env.push(("STEAM_COMPAT_CLIENT_INSTALL_PATH".to_string(), steam_root().to_string_lossy().to_string()));
+    Some(format!("{} run {}", shell_quote(&tool.path), shell_quote(&exe.to_string_lossy())))
+}
+
 pub fn build_launch(conn: &Connection, game: &Game) -> (String, Vec<(String, String)>) {
     let profile = db::get_profile(conn, &game.id).unwrap_or_default();
     let overlay = db::get_overlay(conn);
@@ -812,7 +1002,10 @@ pub fn build_launch(conn: &Connection, game: &Game) -> (String, Vec<(String, Str
         cmd.push_str(opts);
         cmd.push(' ');
     }
-    cmd.push_str(&game.launch_cmd);
+    match proton_launch_base(game, &profile, &mut env) {
+        Some(base) => cmd.push_str(&base),
+        None => cmd.push_str(&game.launch_cmd),
+    }
     for (k, v) in plugin_env(conn) {
         env.push((k, v));
     }
@@ -824,9 +1017,17 @@ pub fn get_launch_preview(state: State<'_, AppState>, id: String) -> Result<Laun
     let conn = lock(&state)?;
     let game = db::get_game(&conn, &id)?;
     let (command, env) = build_launch(&conn, &game);
+    let mut actions = Vec::new();
+    for (name, manifest) in enabled_plugin_manifests(&conn) {
+        for action in manifest.actions.iter().filter(|a| a.before_launch) {
+            let label = if action.label.trim().is_empty() { action.command.clone() } else { action.label.clone() };
+            actions.push(format!("{} (plugin: {})", label, name));
+        }
+    }
     Ok(LaunchPreview {
         command,
         env: env.into_iter().map(|(k, v)| format!("{}={}", k, v)).collect(),
+        actions,
     })
 }
 
@@ -869,267 +1070,4 @@ pub fn save_game_tags(state: State<'_, AppState>, game_id: String, tags: Vec<Str
     Ok(db::all_tags(&conn)?.remove(&game_id).unwrap_or_default())
 }
 
-// ---------- Export / import ----------
-
-#[derive(Serialize, Deserialize)]
-struct LibraryExport {
-    version: u32,
-    #[serde(default)]
-    settings: Settings,
-    #[serde(default)]
-    overlay: Option<OverlayConfig>,
-    #[serde(default)]
-    games: Vec<Game>,
-    #[serde(default)]
-    profiles: Vec<GameProfile>,
-    #[serde(default)]
-    collections: Vec<Collection>,
-    #[serde(default)]
-    tags: HashMap<String, Vec<String>>,
-}
-
-fn make_export(conn: &Connection) -> Result<LibraryExport, String> {
-    let games = db::list_games(conn)?;
-    let mut profiles = Vec::new();
-    for g in &games {
-        profiles.push(db::get_profile(conn, &g.id)?);
-    }
-    Ok(LibraryExport {
-        version: 1,
-        settings: db::get_settings(conn),
-        overlay: Some(db::get_overlay(conn)),
-        games,
-        profiles,
-        collections: db::list_collections(conn)?,
-        tags: db::all_tags(conn)?,
-    })
-}
-
-#[tauri::command]
-pub fn export_library_json(state: State<'_, AppState>) -> Result<String, String> {
-    let conn = lock(&state)?;
-    let export = make_export(&conn)?;
-    serde_json::to_string_pretty(&export).map_err(|e| e.to_string())
-}
-
-fn apply_export(conn: &Connection, export: LibraryExport) -> Result<(), String> {
-    if export.version != 1 {
-        return Err(format!("Unsupported export version {}", export.version));
-    }
-    db::replace_games(conn, &export.games)?;
-    db::save_settings(conn, &export.settings)?;
-    if let Some(o) = &export.overlay {
-        db::save_overlay(conn, o)?;
-    }
-    for g in &export.games {
-        db::set_flag(conn, "hidden_games", &g.id, g.hidden)?;
-        db::set_flag(conn, "favourites", &g.id, g.favourite)?;
-    }
-    for p in &export.profiles {
-        db::save_profile(conn, p)?;
-    }
-    conn.execute("DELETE FROM collection_games", []).map_err(|e| e.to_string())?;
-    conn.execute("DELETE FROM collections", []).map_err(|e| e.to_string())?;
-    for c in &export.collections {
-        let created = db::create_collection(conn, &c.name)?;
-        for gid in &c.game_ids {
-            db::set_collection_game(conn, created.id, gid, true)?;
-        }
-    }
-    conn.execute("DELETE FROM game_tags", []).map_err(|e| e.to_string())?;
-    for (gid, tags) in &export.tags {
-        db::set_tags(conn, gid, tags)?;
-    }
-    Ok(())
-}
-
-#[tauri::command]
-pub fn import_library_json(state: State<'_, AppState>, json: String) -> Result<String, String> {
-    let export: LibraryExport =
-        serde_json::from_str(&json).map_err(|e| format!("This is not a Moss library file: {}", e))?;
-    let count = export.games.len();
-    {
-        let conn = lock(&state)?;
-        apply_export(&conn, export)?;
-    }
-    Ok(format!("Imported {} games, collections and settings.", count))
-}
-
-// ---------- Cloud sync (rclone) ----------
-
-fn rclone_remotes() -> Result<Vec<String>, String> {
-    if which("rclone").is_none() {
-        return Ok(Vec::new());
-    }
-    let out = Command::new("rclone")
-        .arg("listremotes")
-        .output()
-        .map_err(|e| format!("Could not run rclone: {}", e))?;
-    if !out.status.success() {
-        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
-    }
-    Ok(String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .map(|l| l.trim().trim_end_matches(':').to_string())
-        .filter(|l| !l.is_empty())
-        .collect())
-}
-
-#[tauri::command]
-pub fn get_cloud_status() -> CloudStatus {
-    let remotes = rclone_remotes().unwrap_or_default();
-    CloudStatus {
-        rclone: which("rclone").is_some(),
-        remotes,
-    }
-}
-
-fn remote_arg(remote: &str, folder: &str) -> Result<String, String> {
-    let r = remote.trim();
-    if r.is_empty() || !r.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.') {
-        return Err("Pick a valid rclone remote".to_string());
-    }
-    let f = folder.trim().trim_matches('/');
-    let f = if f.is_empty() { "moss" } else { f };
-    if f.contains("..") {
-        return Err("Bad cloud folder".to_string());
-    }
-    Ok(format!("{}:{}", r, f))
-}
-
-fn run_rclone(args: &[String]) -> Result<String, String> {
-    let out = Command::new("rclone")
-        .args(args)
-        .output()
-        .map_err(|e| format!("Could not run rclone: {}", e))?;
-    if !out.status.success() {
-        let err = String::from_utf8_lossy(&out.stderr);
-        let text = err.lines().last().unwrap_or("rclone failed").trim();
-        return Err(format!("rclone failed: {}", text));
-    }
-    Ok(String::from_utf8_lossy(&out.stdout).trim().to_string())
-}
-
-#[tauri::command]
-pub fn cloud_push(state: State<'_, AppState>, remote: String, folder: String) -> Result<String, String> {
-    if which("rclone").is_none() {
-        return Err("rclone is not installed. Install rclone and run 'rclone config' first.".to_string());
-    }
-    let target = remote_arg(&remote, &folder)?;
-    let sync_dir = moss_dir().join("sync");
-    fs::create_dir_all(&sync_dir).map_err(|e| e.to_string())?;
-    let export_json = {
-        let conn = lock(&state)?;
-        serde_json::to_string_pretty(&make_export(&conn)?).map_err(|e| e.to_string())?
-    };
-    fs::write(sync_dir.join("library.json"), export_json).map_err(|e| e.to_string())?;
-    let backups = backups_root();
-    fs::create_dir_all(&backups).map_err(|e| e.to_string())?;
-    run_rclone(&[
-        "sync".to_string(),
-        sync_dir.to_string_lossy().to_string(),
-        format!("{}/library", target),
-        "--fast-list".to_string(),
-    ])?;
-    run_rclone(&[
-        "sync".to_string(),
-        backups.to_string_lossy().to_string(),
-        format!("{}/backups", target),
-        "--fast-list".to_string(),
-    ])?;
-    Ok(format!("Uploaded library data and save backups to {}.", target))
-}
-
-#[tauri::command]
-pub fn cloud_pull(state: State<'_, AppState>, remote: String, folder: String) -> Result<String, String> {
-    if which("rclone").is_none() {
-        return Err("rclone is not installed. Install rclone and run 'rclone config' first.".to_string());
-    }
-    let source = remote_arg(&remote, &folder)?;
-    let sync_dir = moss_dir().join("sync");
-    let backups = backups_root();
-    fs::create_dir_all(&sync_dir).map_err(|e| e.to_string())?;
-    fs::create_dir_all(&backups).map_err(|e| e.to_string())?;
-    run_rclone(&[
-        "sync".to_string(),
-        format!("{}/library", source),
-        sync_dir.to_string_lossy().to_string(),
-        "--fast-list".to_string(),
-    ])?;
-    run_rclone(&[
-        "sync".to_string(),
-        format!("{}/backups", source),
-        backups.to_string_lossy().to_string(),
-        "--fast-list".to_string(),
-    ])?;
-    let library_file = sync_dir.join("library.json");
-    let mut message = format!("Downloaded library data and save backups from {}.", source);
-    if library_file.is_file() {
-        if let Ok(text) = fs::read_to_string(&library_file) {
-            if let Ok(export) = serde_json::from_str::<LibraryExport>(&text) {
-                let conn = lock(&state)?;
-                apply_export(&conn, export)?;
-                message.push_str(" Library was imported.");
-            }
-        }
-    }
-    Ok(message)
-}
-
-// ---------- Update check ----------
-
-fn version_parts(v: &str) -> Vec<u64> {
-    v.trim_start_matches('v')
-        .split(|c: char| !c.is_ascii_digit())
-        .filter(|p| !p.is_empty())
-        .filter_map(|p| p.parse::<u64>().ok())
-        .collect()
-}
-
-#[tauri::command]
-pub fn check_for_update(state: State<'_, AppState>) -> Result<UpdateInfo, String> {
-    let current = env!("CARGO_PKG_VERSION").to_string();
-    let url_api = "https://api.github.com/repos/er1-cc/moss/releases/latest";
-    let resp = state
-        .agent
-        .get(url_api)
-        .set("Accept", "application/vnd.github+json")
-        .call();
-    let json = match resp {
-        Ok(r) => r.into_json::<serde_json::Value>().map_err(|e| e.to_string())?,
-        Err(ureq::Error::Status(404, _)) => {
-            return Ok(UpdateInfo {
-                current: current.clone(),
-                latest: current,
-                url: "https://github.com/er1-cc/moss/releases".to_string(),
-                available: false,
-                notes: "No published GitHub release yet.".to_string(),
-            });
-        }
-        Err(e) => return Err(format!("Update check failed: {}", crate::services::http::error_text(e))),
-    };
-    let latest = json
-        .get("tag_name")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
-    let latest_clean = latest.trim_start_matches('v').to_string();
-    let available = !latest_clean.is_empty() && version_parts(&latest_clean) > version_parts(&current);
-    Ok(UpdateInfo {
-        current: current.clone(),
-        latest: if latest_clean.is_empty() { current } else { latest_clean },
-        url: json
-            .get("html_url")
-            .and_then(|v| v.as_str())
-            .unwrap_or("https://github.com/er1-cc/moss/releases")
-            .to_string(),
-        available,
-        notes: json
-            .get("body")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .chars()
-            .take(400)
-            .collect(),
-    })
-}
+include!("features_rest.rs");
