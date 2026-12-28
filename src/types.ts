@@ -1,4 +1,4 @@
-export type Store = 'steam' | 'lutris' | 'heroic' | 'desktop';
+export type Store = 'steam' | 'lutris' | 'heroic' | 'desktop' | 'emulator';
 
 export interface Game {
   id: string;
@@ -15,7 +15,7 @@ export interface Game {
 }
 
 export interface Settings {
-  theme: 'mono' | 'light';
+  theme: 'mono' | 'light' | 'nord' | 'sepia';
   accent: string;
   blur: boolean;
   density: 'comfortable' | 'compact';
@@ -151,4 +151,99 @@ export interface RefreshReport {
   covers_found: number;
   achievements_synced: number;
   errors: string[];
+}
+
+export interface GameProfile {
+  game_id: string;
+  proton_name: string;
+  launch_options: string;
+  gamemode: boolean;
+  hdr: boolean;
+  fps_limit: number;
+  save_paths: string;
+  controller_layout: string;
+  controller_deadzone: number;
+  controller_vibration: boolean;
+}
+
+export interface OverlayConfig {
+  enabled: boolean;
+  fps: boolean;
+  frametime: boolean;
+  cpu: boolean;
+  gpu: boolean;
+  temps: boolean;
+  vram: boolean;
+  clock: boolean;
+  battery: boolean;
+  position: string;
+  scale: number;
+  opacity: number;
+  font: string;
+  accent: string;
+}
+
+export interface ProtonTool {
+  name: string;
+  path: string;
+}
+
+export interface ProtonStatus {
+  tools: ProtonTool[];
+  umu: boolean;
+  protontricks: boolean;
+  wine: boolean;
+  mangohud: boolean;
+  gamemoderun: boolean;
+  rclone: boolean;
+  retroarch: boolean;
+}
+
+export interface Collection {
+  id: number;
+  name: string;
+  game_ids: string[];
+}
+
+export interface CoverOption {
+  url: string;
+  source: string;
+}
+
+export interface BackupInfo {
+  name: string;
+  created_at: number;
+  files: number;
+  bytes: number;
+}
+
+export interface CloudStatus {
+  rclone: boolean;
+  remotes: string[];
+}
+
+export interface PluginInfo {
+  name: string;
+  version: string;
+  description: string;
+  enabled: boolean;
+  env_count: number;
+}
+
+export interface UpdateInfo {
+  current: string;
+  latest: string;
+  url: string;
+  available: boolean;
+  notes: string;
+}
+
+export interface LaunchPreview {
+  command: string;
+  env: string[];
+}
+
+export interface ControllerDevice {
+  name: string;
+  path: string;
 }

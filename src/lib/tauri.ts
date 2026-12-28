@@ -2,13 +2,25 @@ import { invoke } from '@tauri-apps/api/core';
 import type {
   AchievementsView,
   AchievementSummaryView,
+  BackupInfo,
+  CloudStatus,
+  Collection,
+  ControllerDevice,
+  CoverOption,
   DataStatus,
   Game,
   GameMeta,
+  GameProfile,
   KeysInput,
+  LaunchPreview,
+  OverlayConfig,
+  PluginInfo,
+  ProtonStatus,
+  ProtonTool,
   Recap,
   RefreshReport,
   Settings,
+  UpdateInfo,
 } from '../types';
 
 export const inTauri =
@@ -140,4 +152,172 @@ export async function saveDataKeys(input: KeysInput): Promise<DataStatus> {
 export async function clearDataKeys(): Promise<DataStatus> {
   if (!inTauri) return getDataStatus();
   return invoke<DataStatus>('clear_data_keys');
+}
+
+const notInApp = 'This works only in the Moss app window.';
+
+export async function getProtonStatus(): Promise<ProtonStatus> {
+  if (!inTauri) {
+    return { tools: [], umu: false, protontricks: false, wine: false, mangohud: false, gamemoderun: false, rclone: false, retroarch: false };
+  }
+  return invoke<ProtonStatus>('get_proton_status');
+}
+
+export async function installProtonGe(): Promise<ProtonTool> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<ProtonTool>('install_proton_ge');
+}
+
+export async function getGameProfile(id: string): Promise<GameProfile> {
+  if (!inTauri) {
+    return { game_id: id, proton_name: '', launch_options: '', gamemode: false, hdr: false, fps_limit: 0, save_paths: '', controller_layout: 'xbox', controller_deadzone: 15, controller_vibration: true };
+  }
+  return invoke<GameProfile>('get_game_profile', { id });
+}
+
+export async function saveGameProfile(profile: GameProfile): Promise<GameProfile> {
+  if (!inTauri) return profile;
+  return invoke<GameProfile>('save_game_profile', { profile });
+}
+
+export async function openPrefix(id: string): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('open_prefix', { id });
+}
+
+export async function runWinecfg(id: string): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('run_winecfg', { id });
+}
+
+export async function installDll(id: string, dllPath: string): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('install_dll', { id, dllPath });
+}
+
+export async function getOverlayConfig(): Promise<OverlayConfig> {
+  if (!inTauri) {
+    return { enabled: false, fps: true, frametime: true, cpu: true, gpu: true, temps: true, vram: true, clock: false, battery: false, position: 'top-left', scale: 1, opacity: 0.45, font: '', accent: '#ffffff' };
+  }
+  return invoke<OverlayConfig>('get_overlay_config');
+}
+
+export async function saveOverlayConfig(config: OverlayConfig): Promise<OverlayConfig> {
+  if (!inTauri) return config;
+  return invoke<OverlayConfig>('save_overlay_config', { config });
+}
+
+export async function listPlugins(): Promise<PluginInfo[]> {
+  if (!inTauri) return [];
+  return invoke<PluginInfo[]>('list_plugins');
+}
+
+export async function setPluginEnabled(name: string, enabled: boolean): Promise<void> {
+  if (!inTauri) return;
+  return invoke('set_plugin_enabled', { name, enabled });
+}
+
+export async function openPluginsFolder(): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('open_plugins_folder');
+}
+
+export async function getControllers(): Promise<ControllerDevice[]> {
+  if (!inTauri) return [];
+  return invoke<ControllerDevice[]>('get_controllers');
+}
+
+export async function backupSaves(id: string): Promise<BackupInfo> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<BackupInfo>('backup_saves', { id });
+}
+
+export async function listBackups(id: string): Promise<BackupInfo[]> {
+  if (!inTauri) return [];
+  return invoke<BackupInfo[]>('list_backups', { id });
+}
+
+export async function restoreBackup(id: string, name: string): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('restore_backup', { id, name });
+}
+
+export async function deleteBackup(id: string, name: string): Promise<void> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke('delete_backup', { id, name });
+}
+
+export async function searchCoverOptions(id: string): Promise<CoverOption[]> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<CoverOption[]>('search_cover_options', { id });
+}
+
+export async function setGameCover(id: string, url: string | null, source: string | null): Promise<void> {
+  if (!inTauri) return;
+  return invoke('set_game_cover', { id, url, source });
+}
+
+export async function getLaunchPreview(id: string): Promise<LaunchPreview> {
+  if (!inTauri) return { command: '', env: [] };
+  return invoke<LaunchPreview>('get_launch_preview', { id });
+}
+
+export async function getCollections(): Promise<Collection[]> {
+  if (!inTauri) return [];
+  return invoke<Collection[]>('get_collections');
+}
+
+export async function createCollection(name: string): Promise<Collection> {
+  if (!inTauri) return { id: 0, name, game_ids: [] };
+  return invoke<Collection>('create_collection', { name });
+}
+
+export async function deleteCollection(id: number): Promise<void> {
+  if (!inTauri) return;
+  return invoke('delete_collection', { id });
+}
+
+export async function setCollectionGame(collectionId: number, gameId: string, on: boolean): Promise<void> {
+  if (!inTauri) return;
+  return invoke('set_collection_game', { collectionId, gameId, on });
+}
+
+export async function getGameTags(): Promise<Record<string, string[]>> {
+  if (!inTauri) return {};
+  return invoke<Record<string, string[]>>('get_game_tags');
+}
+
+export async function saveGameTags(gameId: string, tags: string[]): Promise<string[]> {
+  if (!inTauri) return tags;
+  return invoke<string[]>('save_game_tags', { gameId, tags });
+}
+
+export async function exportLibraryJson(): Promise<string> {
+  if (!inTauri) return '{"version":1,"games":[]}';
+  return invoke<string>('export_library_json');
+}
+
+export async function importLibraryJson(json: string): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('import_library_json', { json });
+}
+
+export async function getCloudStatus(): Promise<CloudStatus> {
+  if (!inTauri) return { rclone: false, remotes: [] };
+  return invoke<CloudStatus>('get_cloud_status');
+}
+
+export async function cloudPush(remote: string, folder: string): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('cloud_push', { remote, folder });
+}
+
+export async function cloudPull(remote: string, folder: string): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('cloud_pull', { remote, folder });
+}
+
+export async function checkForUpdate(): Promise<UpdateInfo> {
+  if (!inTauri) return { current: '0.1.0', latest: '0.1.0', url: '', available: false, notes: '' };
+  return invoke<UpdateInfo>('check_for_update');
 }

@@ -27,7 +27,7 @@ export default function Sidebar() {
         </NavLink>
       ))}
       <div className="side-foot">
-        Phase 2 data
+        Phases 1-4
         <br />
         v0.1.0 - MIT
       </div>
