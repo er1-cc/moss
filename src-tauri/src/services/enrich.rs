@@ -79,6 +79,9 @@ fn refresh_stats(state: &AppState, game: &Game, m: &GameMeta, force: bool, repor
                 if let Err(e) = db::upsert_stats(&conn, &game.id, &stats) {
                     report.errors.push(format!("Steam stats cache ({}): {}", game.name, e));
                 }
+                if let Some(players) = stats.current_players {
+                    let _ = db::add_player_point(&conn, &game.id, stats.fetched_at, players);
+                }
             }
         }
         Err(e) => report.errors.push(format!("Steam stats ({}): {}", game.name, e)),
@@ -137,6 +140,10 @@ fn refresh_achievements(
     force: bool,
     report: &mut RefreshReport,
 ) {
+    if game.store == "emulator" {
+        refresh_emulator_achievements(state, game, cfg, force, report);
+        return;
+    }
     if game.store != "steam" || game.app_id.is_empty() || !game.app_id.chars().all(|c| c.is_ascii_digit()) {
         return;
     }
@@ -243,5 +250,65 @@ fn refresh_achievements(
         Err(e) => report
             .errors
             .push(format!("Steam local achievements ({}): {}", game.name, e)),
+    }
+}
+
+fn refresh_emulator_achievements(
+    state: &AppState,
+    game: &Game,
+    cfg: &keys::Keys,
+    force: bool,
+    report: &mut RefreshReport,
+) {
+    if !keys::retroachievements_configured(cfg) {
+        return;
+    }
+    let existing = match state.db.lock() {
+        Ok(conn) => db::get_achievement_sync(&conn, &game.id).ok().flatten(),
+        Err(_) => return,
+    };
+    let now = now_secs();
+    let fresh = existing.as_ref().map_or(false, |s| {
+        s.source == "RetroAchievements" && now - s.fetched_at < ACH_TTL && s.status != "error"
+    });
+    if !force && fresh {
+        return;
+    }
+    match crate::services::retroachievements::fetch_for_game(
+        &state.agent,
+        &cfg.ra_username,
+        &cfg.ra_api_key,
+        game,
+    ) {
+        Ok(found) => {
+            let list = found.unwrap_or_default();
+            let status = if list.is_empty() { "none" } else { "ok" };
+            let at = now_secs();
+            let saved = match state.db.lock() {
+                Ok(conn) => db::save_achievements(
+                    &conn,
+                    &game.id,
+                    &list,
+                    status,
+                    None,
+                    "RetroAchievements",
+                    at,
+                ),
+                Err(_) => Err("Database is locked".to_string()),
+            };
+            match saved {
+                Ok(()) => {
+                    if status == "ok" {
+                        report.achievements_synced += 1;
+                    }
+                }
+                Err(e) => report
+                    .errors
+                    .push(format!("RetroAchievements cache ({}): {}", game.name, e)),
+            }
+        }
+        Err(e) => report
+            .errors
+            .push(format!("RetroAchievements ({}): {}", game.name, e)),
     }
 }

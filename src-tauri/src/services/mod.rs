@@ -4,6 +4,7 @@ pub mod enrich;
 pub mod hltb;
 pub mod http;
 pub mod keys;
+pub mod retroachievements;
 pub mod steam;
 
 use std::time::{SystemTime, UNIX_EPOCH};

@@ -15,6 +15,10 @@ pub struct Keys {
     pub igdb_client_id: String,
     #[serde(default)]
     pub igdb_client_secret: String,
+    #[serde(default)]
+    pub ra_username: String,
+    #[serde(default)]
+    pub ra_api_key: String,
 }
 
 pub fn load(path: &Path) -> Keys {
@@ -141,6 +145,10 @@ pub fn igdb_configured(keys: &Keys) -> bool {
     !keys.igdb_client_id.trim().is_empty() && !keys.igdb_client_secret.trim().is_empty()
 }
 
+pub fn retroachievements_configured(keys: &Keys) -> bool {
+    !keys.ra_username.trim().is_empty() && !keys.ra_api_key.trim().is_empty()
+}
+
 pub fn status(path: &Path) -> DataStatus {
     let keys = load(path);
     DataStatus {
@@ -150,6 +158,8 @@ pub fn status(path: &Path) -> DataStatus {
         has_steamgriddb_key: !keys.steamgriddb_api_key.trim().is_empty(),
         igdb_client_id: keys.igdb_client_id,
         has_igdb_secret: !keys.igdb_client_secret.trim().is_empty(),
+        ra_username: keys.ra_username,
+        has_ra_key: !keys.ra_api_key.trim().is_empty(),
     }
 }
 
@@ -175,6 +185,15 @@ pub fn apply_input(path: &Path, input: &KeysInput) -> Result<(), String> {
         }
     }
     keys.igdb_client_id = input.igdb_client_id.clone().unwrap_or_default().trim().to_string();
+    if let Some(v) = &input.ra_username {
+        keys.ra_username = v.trim().to_string();
+    }
+    if let Some(v) = &input.ra_api_key {
+        let v = v.trim();
+        if !v.is_empty() {
+            keys.ra_api_key = v.to_string();
+        }
+    }
     save(path, &keys)
 }
 
@@ -184,6 +203,8 @@ pub fn clear_keys(path: &Path) -> Result<(), String> {
     keys.steamgriddb_api_key.clear();
     keys.igdb_client_id.clear();
     keys.igdb_client_secret.clear();
+    keys.ra_username.clear();
+    keys.ra_api_key.clear();
     save(path, &keys)
 }
 
