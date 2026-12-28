@@ -1,126 +1,133 @@
 import { create } from 'zustand';
-import { api } from '../lib/tauri';
 import type { Game, GameMeta, RefreshReport } from '../types';
+import {
+  getGameMeta,
+  launchGame,
+  listGames,
+  refreshGameData,
+  refreshLibraryData,
+  scanGames,
+  setFavourite,
+  setHidden,
+} from '../lib/tauri';
 
-interface LibraryState {
+interface LibraryStore {
   games: Game[];
-  loaded: boolean;
-  scanning: boolean;
-  loading: boolean;
-  error: string | null;
   meta: Record<string, GameMeta>;
+  loading: boolean;
+  scanning: boolean;
   syncing: boolean;
+  error: string | null;
   syncErrors: string[];
   lastSync: RefreshReport | null;
-  load: () => Promise<void>;
-  scan: () => Promise<void>;
-  launch: (id: string) => Promise<void>;
+  query: string;
+  setQuery: (q: string) => void;
+  refresh: () => Promise<void>;
+  scan: () => Promise<Game[]>;
+  play: (id: string) => Promise<string | null>;
   toggleHidden: (id: string, hidden: boolean) => Promise<void>;
   toggleFavourite: (id: string, favourite: boolean) => Promise<void>;
-  loadMeta: () => Promise<void>;
   refreshData: (force: boolean) => Promise<RefreshReport | null>;
   refreshOne: (id: string, force: boolean) => Promise<RefreshReport | null>;
 }
 
-export const useLibrary = create<LibraryState>((set, get) => ({
+async function loadAll() {
+  const [games, meta] = await Promise.all([listGames(), getGameMeta()]);
+  return { games, meta };
+}
+
+export const useLibrary = create<LibraryStore>((set, get) => ({
   games: [],
-  loaded: false,
-  scanning: false,
-  loading: false,
-  error: null,
   meta: {},
+  loading: false,
+  scanning: false,
   syncing: false,
+  error: null,
   syncErrors: [],
   lastSync: null,
-
-  load: async () => {
+  query: '',
+  setQuery: (query) => set({ query }),
+  refresh: async () => {
     set({ loading: true, error: null });
     try {
-      const games = await api.listGames();
-      set({ games, loaded: true });
-      void get().loadMeta();
+      const { games, meta } = await loadAll();
+      set({ games, meta, loading: false });
     } catch (e) {
-      set({ error: String(e) });
-    } finally {
-      set({ loading: false });
+      set({ loading: false, error: String(e) });
     }
   },
-
   scan: async () => {
     set({ scanning: true, error: null });
     try {
-      const games = await api.scanGames();
-      set({ games, loaded: true });
-      void get().loadMeta();
+      const games = await scanGames();
+      set({ games, scanning: false });
       void get().refreshData(false);
+      return games;
     } catch (e) {
-      set({ error: String(e) });
-    } finally {
-      set({ scanning: false });
+      set({ scanning: false, error: String(e) });
+      return [];
     }
   },
-
-  launch: async (id) => {
+  play: async (id) => {
     try {
-      await api.launchGame(id);
+      await launchGame(id);
+      return null;
     } catch (e) {
-      set({ error: String(e) });
+      const msg = String(e);
+      set({ error: msg });
+      return msg;
     }
   },
-
   toggleHidden: async (id, hidden) => {
     try {
-      await api.setHidden(id, hidden);
-      set({ games: get().games.map((g) => (g.id === id ? { ...g, hidden } : g)) });
+      await setHidden(id, hidden);
+      set((s) => ({ games: s.games.map((g) => (g.id === id ? { ...g, hidden } : g)) }));
     } catch (e) {
       set({ error: String(e) });
     }
   },
-
   toggleFavourite: async (id, favourite) => {
     try {
-      await api.setFavourite(id, favourite);
-      set({ games: get().games.map((g) => (g.id === id ? { ...g, favourite } : g)) });
+      await setFavourite(id, favourite);
+      set((s) => ({ games: s.games.map((g) => (g.id === id ? { ...g, favourite } : g)) }));
     } catch (e) {
       set({ error: String(e) });
     }
   },
-
-  loadMeta: async () => {
-    try {
-      const meta = await api.getGameMeta();
-      set({ meta });
-    } catch {
-      // Metadata is optional; the library still works without it.
-    }
-  },
-
   refreshData: async (force) => {
     if (get().syncing) return null;
-    set({ syncing: true });
+    set({ syncing: true, syncErrors: [] });
     try {
-      const report = await api.refreshLibraryData(force);
-      set({ lastSync: report, syncErrors: report.errors });
-      const [games, meta] = await Promise.all([api.listGames(), api.getGameMeta()]);
-      set({ games, meta });
+      const report = await refreshLibraryData(force);
+      const { games, meta } = await loadAll();
+      set({
+        games,
+        meta,
+        syncing: false,
+        lastSync: report,
+        syncErrors: report.errors.slice(0, 8),
+      });
       return report;
     } catch (e) {
-      set({ syncErrors: [String(e)] });
+      set({ syncing: false, syncErrors: [String(e)] });
       return null;
-    } finally {
-      set({ syncing: false });
     }
   },
-
   refreshOne: async (id, force) => {
+    set({ syncing: true });
     try {
-      const report = await api.refreshGameData(id, force);
-      set({ syncErrors: report.errors });
-      const [games, meta] = await Promise.all([api.listGames(), api.getGameMeta()]);
-      set({ games, meta });
+      const report = await refreshGameData(id, force);
+      const { games, meta } = await loadAll();
+      set({
+        games,
+        meta,
+        syncing: false,
+        lastSync: report,
+        syncErrors: report.errors.slice(0, 8),
+      });
       return report;
     } catch (e) {
-      set({ syncErrors: [String(e)] });
+      set({ syncing: false, syncErrors: [String(e)] });
       return null;
     }
   },

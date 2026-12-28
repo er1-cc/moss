@@ -1,7 +1,9 @@
+export type Store = 'steam' | 'lutris' | 'heroic' | 'desktop';
+
 export interface Game {
   id: string;
   name: string;
-  store: string;
+  store: Store;
   app_id: string;
   install_dir: string;
   launch_cmd: string;
@@ -13,10 +15,10 @@ export interface Game {
 }
 
 export interface Settings {
-  theme: string;
+  theme: 'mono' | 'light';
   accent: string;
   blur: boolean;
-  density: string;
+  density: 'comfortable' | 'compact';
   onboarded: boolean;
 }
 
