@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Game } from '../types';
-import { launchGame, listGames, scanGames } from '../lib/tauri';
+import { launchGame, listGames, scanGames, setFavourite, setHidden } from '../lib/tauri';
 
 interface LibraryStore {
   games: Game[];
@@ -12,6 +12,8 @@ interface LibraryStore {
   refresh: () => Promise<void>;
   scan: () => Promise<Game[]>;
   play: (id: string) => Promise<string | null>;
+  toggleHidden: (id: string, hidden: boolean) => Promise<void>;
+  toggleFavourite: (id: string, favourite: boolean) => Promise<void>;
 }
 
 export const useLibrary = create<LibraryStore>((set) => ({
@@ -49,6 +51,22 @@ export const useLibrary = create<LibraryStore>((set) => ({
       const msg = String(e);
       set({ error: msg });
       return msg;
+    }
+  },
+  toggleHidden: async (id, hidden) => {
+    try {
+      await setHidden(id, hidden);
+      set((s) => ({ games: s.games.map((g) => (g.id === id ? { ...g, hidden } : g)) }));
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+  toggleFavourite: async (id, favourite) => {
+    try {
+      await setFavourite(id, favourite);
+      set((s) => ({ games: s.games.map((g) => (g.id === id ? { ...g, favourite } : g)) }));
+    } catch (e) {
+      set({ error: String(e) });
     }
   },
 }));

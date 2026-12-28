@@ -1,7 +1,8 @@
 import { invoke } from '@tauri-apps/api/core';
 import type { Game, Recap, Settings } from '../types';
 
-export const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+export const inTauri =
+  typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 const defaultSettings: Settings = {
   theme: 'mono',
@@ -26,6 +27,16 @@ export async function launchGame(id: string): Promise<void> {
   return invoke('launch_game', { id });
 }
 
+export async function setHidden(id: string, hidden: boolean): Promise<void> {
+  if (!inTauri) return;
+  return invoke('set_hidden', { id, hidden });
+}
+
+export async function setFavourite(id: string, favourite: boolean): Promise<void> {
+  if (!inTauri) return;
+  return invoke('set_favourite', { id, favourite });
+}
+
 export async function getSettings(): Promise<Settings> {
   if (!inTauri) return defaultSettings;
   return invoke<Settings>('get_settings');
@@ -38,7 +49,16 @@ export async function saveSettings(settings: Settings): Promise<void> {
 
 export async function getRecap(period: 'month' | 'year'): Promise<Recap> {
   if (!inTauri) {
-    return { period, total_seconds: 0, prev_total_seconds: 0, games_played: 0, top: [] };
+    return {
+      period,
+      label: '',
+      available: false,
+      total_seconds: 0,
+      prev_total_seconds: 0,
+      games_played: 0,
+      days_played: 0,
+      top: [],
+    };
   }
   return invoke<Recap>('get_recap', { period });
 }

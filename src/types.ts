@@ -10,6 +10,8 @@ export interface Game {
   cover_url: string | null;
   play_seconds: number;
   last_played: number | null;
+  hidden: boolean;
+  favourite: boolean;
 }
 
 export interface Settings {
@@ -28,8 +30,11 @@ export interface RecapTop {
 
 export interface Recap {
   period: string;
+  label: string;
+  available: boolean;
   total_seconds: number;
   prev_total_seconds: number;
   games_played: number;
+  days_played: number;
   top: RecapTop[];
 }
