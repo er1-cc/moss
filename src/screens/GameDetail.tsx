@@ -2,8 +2,16 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useLibrary } from '../stores/library';
 import { formatDate, formatDuration } from '../lib/format';
-import { getAchievements, searchCoverOptions, setGameCover } from '../lib/tauri';
-import type { Achievement, AchievementsView, CoverOption } from '../types';
+import {
+  deleteScreenshot,
+  getAchievements,
+  getPlayerHistory,
+  listScreenshots,
+  searchCoverOptions,
+  setGameCover,
+  takeScreenshot,
+} from '../lib/tauri';
+import type { Achievement, AchievementsView, CoverOption, PlayerPoint, ScreenshotInfo } from '../types';
 
 type DetailTab = 'overview' | 'achievements';
 type AchFilter = 'all' | 'unlocked' | 'locked';
@@ -49,6 +57,10 @@ export default function GameDetail() {
   const [coverOptions, setCoverOptions] = useState<CoverOption[] | null>(null);
   const [coverMsg, setCoverMsg] = useState<string | null>(null);
   const [coverBusy, setCoverBusy] = useState(false);
+  const [history, setHistory] = useState<PlayerPoint[]>([]);
+  const [shots, setShots] = useState<ScreenshotInfo[]>([]);
+  const [shotMsg, setShotMsg] = useState<string | null>(null);
+  const [shotBusy, setShotBusy] = useState(false);
   const gameId = game?.id;
 
   useEffect(() => {
@@ -70,6 +82,25 @@ export default function GameDetail() {
         setAchError(String(e));
         setAchLoading(false);
       });
+    return () => {
+      live = false;
+    };
+  }, [gameId, achVersion]);
+
+  useEffect(() => {
+    if (!gameId) {
+      setHistory([]);
+      setShots([]);
+      return;
+    }
+    let live = true;
+    getPlayerHistory(gameId)
+      .then((h) => live && setHistory(h))
+      .catch(() => live && setHistory([]));
+    listScreenshots(gameId)
+      .then((s) => live && setShots(s))
+      .catch(() => live && setShots([]));
+    setShotMsg(null);
     return () => {
       live = false;
     };
@@ -145,6 +176,40 @@ export default function GameDetail() {
       setCoverMsg(String(e));
     }
     setCoverBusy(false);
+  }
+
+  async function reloadShots() {
+    if (!game) return;
+    try {
+      setShots(await listScreenshots(game.id));
+    } catch {
+      setShots([]);
+    }
+  }
+
+  async function onTakeShot() {
+    if (!game) return;
+    setShotBusy(true);
+    setShotMsg(null);
+    try {
+      const path = await takeScreenshot(game.id);
+      setShotMsg(`Screenshot saved: ${path}`);
+      await reloadShots();
+    } catch (e) {
+      setShotMsg(String(e));
+    }
+    setShotBusy(false);
+  }
+
+  async function onDeleteShot(name: string) {
+    if (!game) return;
+    setShotMsg(null);
+    try {
+      await deleteScreenshot(game.id, name);
+      await reloadShots();
+    } catch (e) {
+      setShotMsg(String(e));
+    }
   }
 
   async function onResetCover() {
@@ -223,6 +288,9 @@ export default function GameDetail() {
             <button className="btn" disabled={coverBusy} onClick={() => void onFixCover()}>
               {coverBusy ? 'Working...' : 'Fix cover'}
             </button>
+            <button className="btn" disabled={shotBusy} onClick={() => void onTakeShot()} title="Capture the screen and save it to Moss">
+              {shotBusy ? 'Capturing...' : 'Take screenshot'}
+            </button>
             {m?.cover_source && (
               <button className="btn" disabled={coverBusy} onClick={() => void onResetCover()}>
                 Use default cover
@@ -237,6 +305,11 @@ export default function GameDetail() {
           {coverMsg && (
             <p className="note" style={{ marginTop: 10 }}>
               {coverMsg}
+            </p>
+          )}
+          {shotMsg && (
+            <p className="note" style={{ marginTop: 10 }}>
+              {shotMsg}
             </p>
           )}
           {coverOptions && coverOptions.length > 0 && (
@@ -363,15 +436,23 @@ export default function GameDetail() {
                 <div className="field">
                   <label>Achievements</label>
                   <span style={{ maxWidth: '65%', textAlign: 'right' }}>
-                    {game.store !== 'steam'
-                      ? 'Steam games only'
-                      : sync && sync.total > 0
-                        ? `${sync.unlocked} / ${sync.total} unlocked`
-                        : sync?.status === 'none'
-                          ? 'No Steam achievements'
-                          : achLoading
-                            ? 'Loading...'
-                            : 'Not loaded yet'}
+                    {!ach || ach.game_id !== game.id
+                      ? achLoading
+                        ? 'Loading...'
+                        : 'Not loaded yet'
+                      : !ach.supported
+                        ? 'Not available for this source'
+                        : sync && sync.total > 0
+                          ? `${sync.unlocked} / ${sync.total} unlocked`
+                          : sync?.status === 'none'
+                            ? game.store === 'emulator'
+                              ? 'No RetroAchievements for this ROM'
+                              : 'No Steam achievements'
+                            : !ach.has_key
+                              ? game.store === 'emulator'
+                                ? 'Add RetroAchievements details in Settings'
+                                : 'Not loaded yet'
+                              : 'No achievements loaded yet'}
                     {sync && sync.total > 0 && (
                       <div className="hint">Source: {sourceLabel(sync.source)}</div>
                     )}
@@ -398,8 +479,63 @@ export default function GameDetail() {
               </div>
               <p className="note" style={{ marginTop: 12 }}>
                 Play time comes from Moss sessions. HLTB times, Steam chart stats and achievements come from real
-                sources and are cached locally. Proton, controller and overlay settings are in Phase 3.
+                sources and are cached locally. Set Proton, controller, overlay and performance options on their
+                own screens.
               </p>
+              <div className="panel pad" style={{ marginTop: 12 }}>
+                <h2>Player history</h2>
+                {history.length === 0 ? (
+                  <p className="note" style={{ margin: 0 }}>
+                    No player history yet. Run Refresh data while online to save the current Steam player count.
+                  </p>
+                ) : (
+                  <>
+                    <div className="list">
+                      {[...history]
+                        .reverse()
+                        .slice(0, 12)
+                        .map((p, i) => (
+                          <div className="item" key={`${p.at}-${i}`}>
+                            <span>{new Date(p.at * 1000).toLocaleString()}</span>
+                            <b>{num(p.players)} playing</b>
+                          </div>
+                        ))}
+                    </div>
+                    <p className="note" style={{ marginBottom: 0 }}>
+                      Real Steam current player counts saved by Moss. {history.length}{' '}
+                      {history.length === 1 ? 'point' : 'points'} in total.
+                    </p>
+                  </>
+                )}
+              </div>
+              <div className="panel pad" style={{ marginTop: 12 }}>
+                <div className="spread">
+                  <h2 style={{ margin: 0 }}>Screenshots</h2>
+                  <button className="btn small" disabled={shotBusy} onClick={() => void onTakeShot()}>
+                    {shotBusy ? 'Capturing...' : 'Take screenshot'}
+                  </button>
+                </div>
+                {shotMsg && <p className="note">{shotMsg}</p>}
+                {shots.length === 0 ? (
+                  <p className="note" style={{ marginBottom: 0 }}>
+                    No screenshots yet. Press Take screenshot to capture the current screen.
+                  </p>
+                ) : (
+                  <div className="shot-grid">
+                    {shots.map((s) => (
+                      <div className="shot" key={s.name}>
+                        <img src={s.data_url} alt={s.name} loading="lazy" />
+                        <div className="row" style={{ justifyContent: 'space-between' }}>
+                          <small>{new Date(s.created_at * 1000).toLocaleString()}</small>
+                          <button className="btn small" onClick={() => void onDeleteShot(s.name)}>
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </>
           )}
 
@@ -412,28 +548,47 @@ export default function GameDetail() {
                 <>
                   {!ach.supported && (
                     <>
-                      <h2>Achievements come only from Steam</h2>
+                      <h2>Achievements are not available for this source</h2>
                       <p className="note" style={{ marginTop: 0 }}>
-                        {game.name} is a {game.store} game. Moss does not show made-up achievements for other
-                        stores.
+                        Moss shows real achievements for Steam games and for emulator ROMs through
+                        RetroAchievements. {game.name} is a {game.store} game. Moss does not show made-up
+                        achievements for other stores.
                       </p>
                     </>
                   )}
 
                   {ach.supported && achError === null && allAch.length === 0 && (
                     <>
-                      {sync?.status === 'error' ? (
+                      {game.store === 'emulator' && !ach.has_key ? (
+                        <>
+                          <h2>RetroAchievements is not set up</h2>
+                          <p className="note" style={{ marginTop: 0 }}>
+                            Add your RetroAchievements user name and Web API key in Settings, then press
+                            Refresh data. Moss matches the ROM title to a RetroAchievements game.
+                          </p>
+                        </>
+                      ) : sync?.status === 'error' ? (
                         <>
                           <h2>Could not load achievements</h2>
                           <p className="note" style={{ marginTop: 0 }}>
-                            {sync.message || 'Steam returned an error.'}
+                            {sync.message || 'The achievement service returned an error.'}
                           </p>
                         </>
                       ) : sync?.status === 'none' ? (
                         <>
-                          <h2>No Steam achievements</h2>
+                          <h2>{game.store === 'emulator' ? 'No RetroAchievements found' : 'No Steam achievements'}</h2>
                           <p className="note" style={{ marginTop: 0 }}>
-                            Steam has no achievement list for this game.
+                            {game.store === 'emulator'
+                              ? 'RetroAchievements has no game match for this ROM title, or that game has no achievements. Moss saved no data for it.'
+                              : 'Steam has no achievement list for this game.'}
+                          </p>
+                        </>
+                      ) : game.store === 'emulator' ? (
+                        <>
+                          <h2>No achievements loaded yet</h2>
+                          <p className="note" style={{ marginTop: 0 }}>
+                            Press Refresh data to look up this ROM on RetroAchievements. The ROM title must
+                            match a RetroAchievements game. No data appears if there is no match.
                           </p>
                         </>
                       ) : (
@@ -445,9 +600,11 @@ export default function GameDetail() {
                           </p>
                         </>
                       )}
-                      <Link className="btn" to="/settings">
-                        Open Settings
-                      </Link>
+                      {!(game.store === 'emulator' && !ach.has_key) && (
+                        <Link className="btn" to="/settings">
+                          Open Settings
+                        </Link>
+                      )}
                     </>
                   )}
 
@@ -533,8 +690,17 @@ export default function GameDetail() {
 
                   {ach.supported && !ach.has_key && (
                     <p className="note" style={{ marginTop: 14 }}>
-                      Using Steam's local cache. Add a Steam Web API key in Settings for online sync.{' '}
-                      <Link to="/settings">Open Settings</Link>
+                      {game.store === 'emulator' ? (
+                        <>
+                          Add a RetroAchievements user name and Web API key in Settings for emulator
+                          achievements. <Link to="/settings">Open Settings</Link>
+                        </>
+                      ) : (
+                        <>
+                          Using Steam's local cache. Add a Steam Web API key in Settings for online sync.{' '}
+                          <Link to="/settings">Open Settings</Link>
+                        </>
+                      )}
                     </p>
                   )}
                 </>
