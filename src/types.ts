@@ -1,9 +1,7 @@
-export type Store = 'steam' | 'lutris' | 'heroic' | 'desktop';
-
 export interface Game {
   id: string;
   name: string;
-  store: Store;
+  store: string;
   app_id: string;
   install_dir: string;
   launch_cmd: string;
@@ -15,10 +13,10 @@ export interface Game {
 }
 
 export interface Settings {
-  theme: 'mono' | 'light';
+  theme: string;
   accent: string;
   blur: boolean;
-  density: 'comfortable' | 'compact';
+  density: string;
   onboarded: boolean;
 }
 
@@ -37,4 +35,118 @@ export interface Recap {
   games_played: number;
   days_played: number;
   top: RecapTop[];
+}
+
+export interface Hltb {
+  id: number;
+  matched_name: string;
+  main_seconds: number;
+  extra_seconds: number;
+  completionist_seconds: number;
+  all_styles_seconds: number;
+  url: string;
+  fetched_at: number;
+}
+
+export interface SteamStats {
+  app_id: string;
+  current_players: number | null;
+  peak_players: number | null;
+  peak_scope: string;
+  review_percent: number | null;
+  review_positive: number | null;
+  review_total: number | null;
+  review_label: string;
+  source: string;
+  fetched_at: number;
+}
+
+export interface GameMeta {
+  hltb_checked: boolean;
+  hltb: Hltb | null;
+  hltb_fetched_at: number | null;
+  stats_checked: boolean;
+  stats: SteamStats | null;
+  stats_fetched_at: number | null;
+  achievements_unlocked: number;
+  achievements_total: number;
+  achievements_source: string | null;
+  achievements_synced_at: number | null;
+  cover_source: string | null;
+  cover_fetched_at: number | null;
+}
+
+export interface Achievement {
+  apiname: string;
+  name: string;
+  description: string;
+  hidden: boolean;
+  icon_url: string;
+  icon_gray: string;
+  global_percent: number | null;
+  unlocked: boolean;
+  unlocked_at: number | null;
+}
+
+export interface AchievementSync {
+  total: number;
+  unlocked: number;
+  fetched_at: number;
+  status: string;
+  message: string | null;
+  source: string;
+}
+
+export interface AchievementsView {
+  game_id: string;
+  supported: boolean;
+  has_key: boolean;
+  steam_id: string | null;
+  sync: AchievementSync | null;
+  achievements: Achievement[];
+}
+
+export interface AchievementSummary {
+  game_id: string;
+  name: string;
+  cover_url: string | null;
+  total: number;
+  unlocked: number;
+  last_unlocked_at: number | null;
+  source: string;
+  fetched_at: number;
+}
+
+export interface AchievementSummaryView {
+  has_key: boolean;
+  steam_id: string | null;
+  total_unlocked: number;
+  total_available: number;
+  games: AchievementSummary[];
+}
+
+export interface DataStatus {
+  steam_id: string;
+  steam_id_detected: string | null;
+  has_steam_key: boolean;
+  has_steamgriddb_key: boolean;
+  igdb_client_id: string;
+  has_igdb_secret: boolean;
+}
+
+export interface KeysInput {
+  steam_id: string;
+  steam_api_key?: string | null;
+  steamgriddb_api_key?: string | null;
+  igdb_client_id?: string | null;
+  igdb_client_secret?: string | null;
+}
+
+export interface RefreshReport {
+  checked: number;
+  hltb_found: number;
+  stats_found: number;
+  covers_found: number;
+  achievements_synced: number;
+  errors: string[];
 }

@@ -1,30 +1,20 @@
 import { NavLink } from 'react-router-dom';
 
-const links = [
-  ['/', 'Library'],
-  ['/recap', 'Recap'],
-  ['/achievements', 'Achievements'],
-  ['/proton', 'Proton'],
-  ['/controllers', 'Controllers'],
-  ['/overlay', 'Overlay'],
-  ['/performance', 'Performance'],
-  ['/cloud', 'Cloud sync'],
-  ['/settings', 'Settings'],
-] as const;
-
 export default function Sidebar() {
   return (
     <aside className="sidebar">
-      <div className="brand">moss</div>
-      {links.map(([to, label]) => (
-        <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => 'navlink' + (isActive ? ' active' : '')}>
-          {label}
-        </NavLink>
-      ))}
+      <div className="brand">
+        <span className="brand-dot" />
+        Moss
+      </div>
+      <nav>
+        <NavLink to="/library">Library</NavLink>
+        <NavLink to="/achievements">Achievements</NavLink>
+        <NavLink to="/settings">Settings</NavLink>
+      </nav>
       <div className="side-foot">
-        Phase 1 MVP
-        <br />
-        v0.1.0 - MIT
+        <span>Phase 2 data</span>
+        <span>v0.1.0</span>
       </div>
     </aside>
   );

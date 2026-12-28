@@ -1,58 +1,73 @@
 import { useEffect } from 'react';
-import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import Library from './screens/Library';
 import GameDetail from './screens/GameDetail';
-import Recap from './screens/Recap';
 import Settings from './screens/Settings';
+import Achievements from './screens/Achievements';
 import Onboarding from './screens/Onboarding';
-import Placeholder from './screens/Placeholder';
-import { useSettings } from './stores/settings';
+import { api, isTauri } from './lib/tauri';
+import { useLibrary } from './stores/library';
+import type { Settings as SettingsType } from './types';
+
+function applySettings(s: SettingsType) {
+  const root = document.documentElement;
+  root.dataset.theme = s.theme;
+  root.style.setProperty('--accent', s.accent);
+  root.dataset.blur = s.blur ? 'on' : 'off';
+}
 
 export default function App() {
-  const load = useSettings((s) => s.load);
-  const loaded = useSettings((s) => s.loaded);
-  const onboarded = useSettings((s) => s.settings.onboarded);
-  const location = useLocation();
-  const navigate = useNavigate();
+  const load = useLibrary((s) => s.load);
+  const loaded = useLibrary((s) => s.loaded);
 
   useEffect(() => {
-    void load();
-  }, [load]);
-
-  useEffect(() => {
-    if (loaded && !onboarded && location.pathname !== '/welcome') {
-      navigate('/welcome', { replace: true });
-    }
-  }, [loaded, onboarded, location.pathname, navigate]);
-
-  if (location.pathname === '/welcome') {
-    return (
-      <Routes>
-        <Route path="/welcome" element={<Onboarding />} />
-      </Routes>
-    );
-  }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const s = await api.getSettings();
+        if (cancelled) return;
+        applySettings(s);
+        if (!s.onboarded && !isTauri) {
+          document.documentElement.dataset.onboarded = 'true';
+          return;
+        }
+        try {
+          const existing = await api.listGames();
+          if (cancelled) return;
+          if (existing.length === 0 && !s.onboarded) {
+            window.location.replace('/onboarding');
+            return;
+          }
+        } catch {
+          // The list command may not be ready yet; the main app still loads.
+        }
+      } catch {
+        // Settings are optional until the user saves them.
+      }
+      if (!loaded) void load();
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [load, loaded]);
 
   return (
-    <div className="app">
+    <div className="app-shell">
       <Sidebar />
-      <div className="content">
-        <TopBar />
-        <div className="page">
+      <div className="main">
+        <div className="ambient" />
+        <div className="content">
+          <TopBar />
           <Routes>
-            <Route path="/" element={<Library />} />
+            <Route path="/" element={<Navigate to="/library" replace />} />
+            <Route path="/library" element={<Library />} />
             <Route path="/game/:id" element={<GameDetail />} />
-            <Route path="/recap" element={<Recap />} />
-            <Route path="/achievements" element={<Placeholder title="Achievements" phase="Phase 2" points={['Real achievement data only: Steam Web API + SteamDB icons, text and unlock rates', 'Non-Steam games only from real sources (Epic/GOG via Heroic, RetroAchievements)', 'No source means no achievements shown for that game']} />} />
-            <Route path="/proton" element={<Placeholder title="Proton / Wine" phase="Phase 3" points={['Install Proton-GE and UMU with a progress bar', 'Default runner and per-game Proton version', 'Prefix tools: open folder, install DLL, winecfg, delete prefix']} />} />
-            <Route path="/controllers" element={<Placeholder title="Controllers" phase="Phase 3" points={['DualSense (DS4) style and Xbox style virtual pads (uinput)', 'Remap buttons, dead-zone sliders, vibration strength', 'One profile per game plus a default profile']} />} />
-            <Route path="/overlay" element={<Placeholder title="Overlay" phase="Phase 3" points={['Toggles: FPS, frame time, CPU / GPU, temps, VRAM, clock, battery', 'Position, scale, opacity, font and accent colour', 'Writes a per-game MangoHud config']} />} />
-            <Route path="/performance" element={<Placeholder title="Performance" phase="Phase 3" points={['MangoHud config, GameMode, CPU governor, HDR hints, FPS cap', 'One profile per game, auto-applied on launch', 'Shows the final command line before launch']} />} />
-            <Route path="/cloud" element={<Placeholder title="Cloud sync" phase="Phase 3" points={['No Moss account and no Moss server', 'Sync saves and library with rclone to your own cloud', 'Export and import as JSON, restore in one click']} />} />
+            <Route path="/achievements" element={<Achievements />} />
             <Route path="/settings" element={<Settings />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="/onboarding" element={<Onboarding />} />
+            <Route path="*" element={<Navigate to="/library" replace />} />
           </Routes>
         </div>
       </div>

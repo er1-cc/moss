@@ -1,206 +1,183 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLibrary } from '../stores/library';
-import { formatDate, formatDuration } from '../lib/format';
-import type { Game, Store } from '../types';
+import { formatPlaytime } from '../lib/format';
+import type { Game } from '../types';
 
-type FilterKey = 'all' | 'favourites' | 'hidden' | Store;
-type SortKey = 'name' | 'playtime' | 'lastplayed' | 'store';
-
-const filters: Array<{ key: FilterKey; label: string }> = [
-  { key: 'all', label: 'All' },
-  { key: 'favourites', label: 'Favourites' },
-  { key: 'hidden', label: 'Hidden' },
-  { key: 'steam', label: 'Steam' },
-  { key: 'lutris', label: 'Lutris' },
-  { key: 'heroic', label: 'Heroic' },
-  { key: 'desktop', label: 'Desktop' },
-];
-
-function initials(name: string) {
-  return name.replace(/[^a-zA-Z0-9 ]/g, '').slice(0, 2).toUpperCase() || '?';
+function hltbHours(seconds: number): string {
+  const h = Math.round(seconds / 360) / 10;
+  return `${h}h`;
 }
 
+type Filter = 'all' | 'favourites' | 'hidden';
+type SortKey = 'name' | 'playtime' | 'hltb';
+
 export default function Library() {
-  const games = useLibrary((s) => s.games);
-  const loading = useLibrary((s) => s.loading);
-  const scanning = useLibrary((s) => s.scanning);
-  const error = useLibrary((s) => s.error);
-  const query = useLibrary((s) => s.query);
-  const refresh = useLibrary((s) => s.refresh);
-  const scan = useLibrary((s) => s.scan);
-  const play = useLibrary((s) => s.play);
-  const toggleHidden = useLibrary((s) => s.toggleHidden);
-  const toggleFavourite = useLibrary((s) => s.toggleFavourite);
-  const [filter, setFilter] = useState<FilterKey>('all');
+  const navigate = useNavigate();
+  const { games, loaded, scanning, loading, error, meta, syncing, load, scan, launch, toggleHidden, toggleFavourite, loadMeta, refreshData } = useLibrary();
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
   const [sort, setSort] = useState<SortKey>('name');
   const [msg, setMsg] = useState<string | null>(null);
-  const navigate = useNavigate();
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    if (!loaded) void load();
+    void loadMeta();
+    void refreshData(false);
+  }, [loaded, load, loadMeta, refreshData]);
 
-  const hiddenCount = games.filter((g) => g.hidden).length;
-  const visibleCount = games.length - hiddenCount;
-
-  const list = games
-    .filter((g) => {
-      const q = g.name.toLowerCase().includes(query.trim().toLowerCase());
-      if (!q) return false;
-      if (filter === 'hidden') return g.hidden;
-      if (g.hidden) return false;
-      if (filter === 'favourites') return g.favourite;
-      return filter === 'all' || g.store === filter;
-    })
-    .sort((a, b) => {
-      if (sort === 'playtime') return b.play_seconds - a.play_seconds || a.name.localeCompare(b.name);
-      if (sort === 'lastplayed') return (b.last_played ?? 0) - (a.last_played ?? 0) || a.name.localeCompare(b.name);
-      if (sort === 'store') return a.store.localeCompare(b.store) || a.name.localeCompare(b.name);
-      return a.name.localeCompare(b.name);
-    });
-
-  async function onPlay(g: Game) {
+  const onHide = (g: Game) => {
+    const next = !g.hidden;
     setMsg(null);
-    const err = await play(g.id);
-    if (err) {
-      setMsg(`Could not launch ${g.name}: ${err}`);
-    } else {
-      setMsg(`Launched ${g.name}. Play time is tracked when the process closes.`);
-      window.setTimeout(() => void refresh(), 1500);
-    }
-  }
+    void toggleHidden(g.id, next).then(() => {
+      if (next) setMsg(`${g.name} is hidden. Show it in the Hidden tab.`);
+    });
+  };
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = games.filter((g) => {
+      if (filter === 'hidden' ? !g.hidden : g.hidden) return false;
+      if (filter === 'favourites' && !g.favourite) return false;
+      if (q && !g.name.toLowerCase().includes(q) && !g.store.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    if (sort === 'playtime') list.sort((a, b) => b.play_seconds - a.play_seconds || a.name.localeCompare(b.name));
+    else if (sort === 'hltb') {
+      const t = (g: Game) => meta[g.id]?.hltb?.main_seconds ?? -1;
+      list.sort((a, b) => t(b) - t(a) || a.name.localeCompare(b.name));
+    } else list.sort((a, b) => a.name.localeCompare(b.name));
+    return list;
+  }, [games, query, filter, sort, meta]);
+
+  const counts = useMemo(() => ({
+    all: games.filter((g) => !g.hidden).length,
+    favourites: games.filter((g) => !g.hidden && g.favourite).length,
+    hidden: games.filter((g) => g.hidden).length,
+  }), [games]);
 
   return (
-    <div>
-      <div className="spread">
+    <div className="page">
+      <div className="page-head">
         <div>
           <h1>Library</h1>
           <p className="sub">
-            {visibleCount} {visibleCount === 1 ? 'game' : 'games'} from Steam, Lutris, Heroic and desktop entries
-            {hiddenCount > 0 && ` - ${hiddenCount} hidden`}
+            {scanning ? 'Scanning your computer...' : syncing ? 'Loading game data...' : `${counts.all} games - local files only`}
           </p>
         </div>
         <div className="row">
-          <select className="sortsel" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sort games">
-            <option value="name">Sort: Name</option>
-            <option value="playtime">Sort: Play time</option>
-            <option value="lastplayed">Sort: Last played</option>
-            <option value="store">Sort: Store</option>
-          </select>
-          <button className="btn" disabled={scanning} onClick={() => void scan()}>
-            {scanning ? 'Scanning...' : 'Rescan'}
+          <button className="btn" onClick={() => void scan()} disabled={scanning || loading}>
+            {scanning ? 'Scanning...' : 'Scan games'}
+          </button>
+          <button className="btn primary" onClick={() => void refreshData(true)} disabled={syncing}>
+            {syncing ? 'Refreshing...' : 'Refresh data'}
           </button>
         </div>
       </div>
 
-      <div className="chips">
-        {filters.map((f) => (
-          <button
-            key={f.key}
-            className={'chip' + (filter === f.key ? ' on' : '')}
-            onClick={() => setFilter(f.key)}
-          >
-            {f.key === 'hidden' ? `Hidden${hiddenCount > 0 ? ` (${hiddenCount})` : ''}` : f.label}
-          </button>
-        ))}
-      </div>
+      {error && <div className="err">Could not read the library: {error}</div>}
+      {msg && <div className="ok-msg">{msg}</div>}
 
-      {error && <p className="error">{error}</p>}
-      {msg && <p className="note" style={{ marginTop: 0 }}>{msg}</p>}
+      {!loaded && loading && <div className="empty">Reading your library...</div>}
 
-      {loading && list.length === 0 ? (
-        <div className="panel pad note">Loading games...</div>
-      ) : list.length === 0 ? (
-        <div className="panel pad">
-          <h2>
-            {filter === 'hidden' ? 'No hidden games' : filter === 'favourites' ? 'No favourites yet' : 'No games found'}
-          </h2>
-          <p className="note" style={{ marginTop: 0 }}>
-            {filter === 'hidden'
-              ? 'Games you hide are kept here. Press Unhide to put a game back in the library.'
-              : filter === 'favourites'
-                ? 'Press the star on a game card to add it to Favourites.'
-                : 'Install games in Steam, Lutris or Heroic, then run a scan. Moss reads only installed games.'}
-          </p>
-          {filter !== 'hidden' && filter !== 'favourites' && (
-            <button className="btn primary" disabled={scanning} onClick={() => void scan()}>
-              {scanning ? 'Scanning...' : 'Scan now'}
-            </button>
-          )}
+      {loaded && games.length === 0 && (
+        <div className="empty">
+          <h2>No games found yet</h2>
+          <p>Press Scan games to look for Steam and desktop games.</p>
         </div>
-      ) : (
-        <div className="grid">
-          {list.map((g) => (
-            <div
-              key={g.id}
-              className="card"
-              role="button"
-              tabIndex={0}
-              onClick={() => navigate(`/game/${encodeURIComponent(g.id)}`)}
-              onKeyDown={(e) => e.key === 'Enter' && navigate(`/game/${encodeURIComponent(g.id)}`)}
-            >
-              <div className="cover">
-                <span className="fallback">{initials(g.name)}</span>
-                {g.cover_url && (
-                  <img
-                    src={g.cover_url}
-                    alt=""
-                    loading="lazy"
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                    }}
-                  />
-                )}
-                <span className="store">{g.store}</span>
+      )}
+
+      {loaded && games.length > 0 && (
+        <>
+          <div className="toolbar">
+            <input
+              className="inp search"
+              placeholder="Search games"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search library"
+            />
+            <div className="chips">
+              {(['all', 'favourites', 'hidden'] as Filter[]).map((f) => (
                 <button
-                  className={'star' + (g.favourite ? ' on' : '')}
-                  title={g.favourite ? 'Remove from favourites' : 'Add to favourites'}
-                  aria-label={g.favourite ? 'Remove from favourites' : 'Add to favourites'}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void toggleFavourite(g.id, !g.favourite);
-                  }}
+                  key={f}
+                  className={`chip ${filter === f ? 'on' : ''}`}
+                  onClick={() => { setFilter(f); setMsg(null); }}
                 >
-                  {g.favourite ? '\u2605' : '\u2606'}
+                  {f === 'all' ? 'All' : f === 'favourites' ? 'Favourites' : 'Hidden'}
+                  <span className="chip-count">
+                    {f === 'all' ? counts.all : f === 'favourites' ? counts.favourites : counts.hidden}
+                  </span>
                 </button>
-              </div>
-              <div className="info">
-                <span className="name" title={g.name}>
-                  {g.name}
-                </span>
-                <div className="meta">
-                  <span>{formatDuration(g.play_seconds)}</span>
-                  <span>{formatDate(g.last_played)}</span>
-                </div>
-              </div>
-              <div className="card-actions">
-                <button
-                  className="play"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    void onPlay(g);
-                  }}
-                >
-                  Play
-                </button>
-                <button
-                  className="mini"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (g.hidden) void toggleHidden(g.id, false);
-                    else {
-                      void toggleHidden(g.id, true);
-                      setMsg(`${g.name} is now hidden. Find it in the Hidden tab.`);
-                    }
-                  }}
-                >
-                  {g.hidden ? 'Unhide' : 'Hide'}
-                </button>
-              </div>
+              ))}
             </div>
-          ))}
-        </div>
+            <select
+              className="inp sort"
+              value={sort}
+              onChange={(e) => setSort(e.target.value as SortKey)}
+              aria-label="Sort games"
+            >
+              <option value="name">Sort: Name</option>
+              <option value="playtime">Sort: Playtime</option>
+              <option value="hltb">Sort: HLTB time</option>
+            </select>
+          </div>
+
+          {rows.length === 0 ? (
+            <div className="empty">
+              <h2>No games here</h2>
+              <p>{filter === 'hidden' ? 'Nothing is hidden. Use Hide on a game card to hide it.' : filter === 'favourites' ? 'No favourites yet. Use the star on a game card.' : 'No games match your search.'}</p>
+            </div>
+          ) : (
+            <div className="grid">
+              {rows.map((g) => {
+                const m = meta[g.id];
+                const refresh = () => void refreshData(false);
+                return (
+                  <div key={g.id} className="card" onClick={() => navigate(`/game/${encodeURIComponent(g.id)}`)}>
+                    <div className="cover">
+                      {g.cover_url ? <img src={g.cover_url} alt="" loading="lazy" /> : <span>{g.name.slice(0, 2).toUpperCase()}</span>}
+                    </div>
+                    <div className="card-body">
+                      <div className="card-top">
+                        <h3 title={g.name}>{g.name}</h3>
+                        <span className={g.store === 'steam' ? 'badge steam' : 'badge'}>
+                          {g.store === 'steam' ? 'Steam' : 'Desktop'}
+                        </span>
+                      </div>
+                      <div className="meta">
+                        {g.play_seconds > 0 ? formatPlaytime(g.play_seconds) : 'Not played yet'}
+                      </div>
+                      {(m?.hltb || (m?.achievements_total ?? 0) > 0) && (
+                        <div className="meta extra">
+                          {m?.hltb && <span title={m.hltb.matched_name}>HLTB {hltbHours(m.hltb.main_seconds)}</span>}
+                          {m?.hltb && (m.achievements_total ?? 0) > 0 && <span> &middot; </span>}
+                          {(m?.achievements_total ?? 0) > 0 && (
+                            <span>{m?.achievements_unlocked ?? 0}/{m?.achievements_total} ach</span>
+                          )}
+                        </div>
+                      )}
+                      <div className="card-actions" onClick={(e) => e.stopPropagation()}>
+                        <button className="btn primary sm" onClick={() => void launch(g.id)}>
+                          Play
+                        </button>
+                        <button className="btn sm" onClick={() => void toggleFavourite(g.id, !g.favourite)}>
+                          {g.favourite ? 'Starred' : 'Star'}
+                        </button>
+                        <button className="btn sm" onClick={() => onHide(g)}>
+                          {g.hidden ? 'Unhide' : 'Hide'}
+                        </button>
+                        <button className="btn sm" onClick={refresh} title="Refresh data for this game">
+                          Refresh
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
     </div>
   );
