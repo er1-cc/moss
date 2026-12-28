@@ -235,6 +235,7 @@ export default function GameDetail() {
                                 : stats.peak_scope === 'today'
                                   ? 'today'
                                   : 'recorded'}
+                              )
                               <br />
                             </>
                           )}
