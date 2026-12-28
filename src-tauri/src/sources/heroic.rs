@@ -1,0 +1,96 @@
+use crate::models::Game;
+use serde_json::Value;
+use std::fs;
+use std::path::PathBuf;
+
+fn candidate_files() -> Vec<(PathBuf, &'static str)> {
+    let home = match dirs::home_dir() {
+        Some(h) => h,
+        None => return Vec::new(),
+    };
+    let roots = [
+        home.join(".config/heroic"),
+        home.join(".var/app/com.heroicgameslauncher.hgl/config/heroic"),
+    ];
+    let mut out = Vec::new();
+    for root in roots {
+        out.push((root.join("store/epic/installed.json"), "epic"));
+        out.push((root.join("epic_store/installed.json"), "epic"));
+        out.push((root.join("store/gog/installed.json"), "gog"));
+        out.push((root.join("gog_store/installed.json"), "gog"));
+    }
+    out.retain(|(p, _)| p.exists());
+    out
+}
+
+fn as_str(v: Option<&Value>) -> Option<String> {
+    v.and_then(|x| x.as_str()).map(|s| s.to_string())
+}
+
+fn collect_from_obj(key_hint: &str, map: &serde_json::Map<String, Value>, store: &str, out: &mut Vec<Game>) {
+    let app_name = as_str(map.get("app_name"))
+        .or_else(|| as_str(map.get("appName")))
+        .or_else(|| as_str(map.get("id")))
+        .unwrap_or_else(|| key_hint.to_string());
+    let title = as_str(map.get("title"))
+        .or_else(|| as_str(map.get("name")))
+        .unwrap_or_else(|| app_name.clone());
+    if title.is_empty() || app_name.is_empty() {
+        return;
+    }
+    let install_dir = as_str(map.get("install_path"))
+        .or_else(|| as_str(map.get("installPath")))
+        .or_else(|| as_str(map.get("folder_name")))
+        .unwrap_or_default();
+    let safe_app = app_name.replace('\'', "");
+    let launch_cmd = format!("xdg-open 'heroic://launch/{}/{}'", store, safe_app);
+    out.push(Game::new(store, &app_name, &title, &install_dir, &launch_cmd, None));
+}
+
+fn walk(value: &Value, key_hint: &str, store: &str, out: &mut Vec<Game>) {
+    match value {
+        Value::Object(map) => {
+            let is_game = map.contains_key("app_name")
+                || map.contains_key("appName")
+                || map.contains_key("title")
+                || map.contains_key("install_path")
+                || map.contains_key("installPath");
+            if is_game {
+                collect_from_obj(key_hint, map, store, out);
+            } else {
+                for (k, v) in map {
+                    walk(v, k, store, out);
+                }
+            }
+        }
+        Value::Array(items) => {
+            for v in items {
+                walk(v, key_hint, store, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+pub fn detect() -> Vec<Game> {
+    let mut out = Vec::new();
+    for (file, store) in candidate_files() {
+        let raw = match fs::read_to_string(&file) {
+            Ok(r) => r,
+            Err(_) => continue,
+        };
+        let json: Value = match serde_json::from_str(&raw) {
+            Ok(j) => j,
+            Err(_) => continue,
+        };
+        match &json {
+            Value::Object(map) => {
+                for (k, v) in map {
+                    walk(v, k, store, &mut out);
+                }
+            }
+            other => walk(other, "", store, &mut out),
+        }
+    }
+    out
+}
