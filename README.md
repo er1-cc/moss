@@ -4,47 +4,49 @@
 
 Moss finds your games for you, tells you how long they take, and lets you play them your way - with a calm frosted-glass UI.
 
-> **Status:** Design only. No app code yet. This repo holds the GitHub Pages site and the project plan. We decide features and tech together before we build the launcher.
+> **Status:** Design only. No app code yet. This repo holds the GitHub Pages site and the project plan.
 
 **Website:** https://er1-cc.github.io/moss/ (enable GitHub Pages: Deploy from branch, main, /docs)
 
-## Your core ideas
+## Decided
 
-- Auto game detection - Steam, Flatpak, Lutris, Heroic (Epic/GOG), itch.io, .desktop files, custom folders
+- **App:** Tauri 2 (Rust + web UI)
+- **Launchers:** Steam, Lutris, Heroic (Epic / GOG)
+- **License:** MIT
+
+## Core features
+
+- Auto game detection - Steam, Lutris, Heroic, .desktop files, custom folders
 - HowLongToBeat - Main Story / Main + Extra / Completionist time on each card
 - SteamDB - achievements, peak players, price history, tags (cached locally)
 - Custom overlay - FPS, frame time, CPU/GPU, temps, clock - move, resize, toggle (MangoHud-style)
 - Frosted-glass UI - blur, transparency, accent color, themes
 - Auto update - background updates + GitHub Releases
-
-## Extra ideas to discuss
-
-- Proton/Wine manager (Proton-GE, UMU, per-game prefixes)
-- Controller profiles per game
-- Cover art via SteamGridDB / IGDB
-- Performance profiles (MangoHud, GameMode, CPU governor)
-- Collections, tags, favourites, library export/import
-- Save backups, screenshot manager, play-time tracking
-- Emulator support (RetroArch), mod support, plugins, themes
+- Proton/Wine manager - install Proton-GE and UMU, per-game prefix, per-game Proton version, launch options, install missing DLLs
+- Controller emulator - DualSense / DS4 style and Xbox style virtual controllers, remap buttons, dead-zone, vibration, one profile per game
+- Cover art - SteamGridDB + IGDB art, local cache, one-click fix for wrong covers
+- Performance profiles - MangoHud profiles, GameMode, CPU governor, HDR hints. One profile per game, auto-applied on launch
+- Library tools - collections, tags, favourites, search, sort by play time or HLTB time, export/import as JSON
+- Saves and backups - play-time tracking, screenshot manager, save backup to a folder or cloud (rclone), restore in one click
+- Emulator support - RetroArch and other emulators as game sources (later phase)
+- Mods, plugins, themes - plugin system and theme marketplace (later phase)
 
 ## Roadmap
 
 | Phase | What |
 |---|---|
-| 0 - Design | This page. Agree features, look and tech. |
-| 1 - MVP | Detect Steam + .desktop games, launch, library grid, frosted UI |
-| 2 - Data | HowLongToBeat, SteamDB, SteamGridDB, search, play time |
-| 3 - Power | Proton manager, overlay, perf profiles, AppImage/.deb/Flatpak, auto update |
-| 4 - Polish | Themes, plugins, emulators, cloud saves, translations |
+| 0 - Design | This page. Tech and features are now decided. |
+| 1 - MVP | Detect Steam + Lutris + Heroic games, launch, library grid, frosted UI, cover art |
+| 2 - Data | HowLongToBeat, SteamDB, SteamGridDB, search, play time, collections |
+| 3 - Power | Proton/Wine manager, controller emulator, overlay, perf profiles, AppImage/.deb/Flatpak, auto update, save backups |
+| 4 - Polish | Themes, plugins, emulator support, cloud saves, translations |
 
-## Proposed tech (to decide together)
+## Tech (locked)
 
-- App: Tauri 2 (Rust + web UI) - small, fast, native blur, tray, updater
+- App: Tauri 2 (Rust + web UI)
 - UI: TypeScript + React (or Svelte)
 - Data: SQLite locally, cached API results, keys in system keyring
 - Distribute: GitHub Releases (.AppImage, .deb, Flatpak to Flathub)
-
-Open questions: Tauri or Electron? Which launchers first? Account/cloud sync needed? License MIT or GPL-3.0?
 
 ## GitHub Pages
 

@@ -12,7 +12,7 @@
 <body>
 <div class="bg" aria-hidden="true"></div>
 <header class="nav">
-  <a class="logo" href="#"><span class="leaf">Moss</span> moss</a>
+  <a class="logo" href="#">moss</a>
   <nav>
     <a href="#features">Features</a>
     <a href="#roadmap">Roadmap</a>
@@ -30,7 +30,7 @@
       <a class="btn big" href="#roadmap">See the plan</a>
       <a class="btn ghost big" href="#features">Explore features</a>
     </div>
-    <ul class="chips"><li>Steam</li><li>Flatpak</li><li>Lutris</li><li>Heroic</li><li>itch.io</li><li>Emulators</li></ul>
+    <ul class="chips"><li>Steam</li><li>Lutris</li><li>Heroic</li><li>Flatpak</li><li>itch.io</li><li>Emulators</li></ul>
   </div>
   <div class="mock" aria-hidden="true">
     <div class="mock-bar"><span></span><span></span><span></span><em>search games...</em></div>
@@ -45,45 +45,47 @@
 </section>
 <section id="features">
   <h2>What Moss will do</h2>
-  <p class="sub">You asked for the core list. Here is that list, plus extra ideas. Tell us what to keep, cut, or move.</p>
+  <p class="sub">All features are now Core. Moss supports Steam, Lutris and Heroic.</p>
   <div class="grid">
-    <article class="card"><h3>Auto game detection</h3><p>Scan Steam libraries, .desktop files, Flatpak Apps, Lutris, Heroic (Epic / GOG), itch.io folders and custom folders. No manual adding.</p><span class="tag">Core</span></article>
-    <article class="card"><h3>HowLongToBeat</h3><p>Show Main Story, Main + Extra and Completionist time on each game card. Plan your backlog by hours, not guesswork.</p><span class="tag">Core</span></article>
-    <article class="card"><h3>SteamDB</h3><p>Achievements, peak players, price history, tags and depot info - cached locally so pages load fast and offline.</p><span class="tag">Core</span></article>
-    <article class="card"><h3>Custom overlay</h3><p>FPS, frame time, CPU / GPU use and temps, clock. Move it, resize it, turn each part on or off. Inspired by MangoHud.</p><span class="tag">Core</span></article>
-    <article class="card"><h3>Frosted-glass UI</h3><p>Blur, transparency, accent color, density and themes. A calm UI that matches your desktop, not fights it.</p><span class="tag">Core</span></article>
-    <article class="card"><h3>Auto update</h3><p>Update Moss and game metadata in the background. Tauri updater + GitHub Releases. Clear changelog, one click.</p><span class="tag">Core</span></article>
-    <article class="card"><h3>Proton and Wine manager</h3><p>Proton-GE, UMU and per-game prefixes. Pick a Proton version per game. Edit launch options.</p><span class="tag">Proposed</span></article>
-    <article class="card"><h3>Controller profiles</h3><p>One profile per game. Dead-zone, vibration, button remap. Save and switch fast between games.</p><span class="tag">Proposed</span></article>
-    <article class="card"><h3>Cover art</h3><p>SteamGridDB + IGDB art, local cache. Fix a wrong cover in two clicks. Good for non-Steam games.</p><span class="tag">Proposed</span></article>
-    <article class="card"><h3>Performance profiles</h3><p>MangoHud profiles, GameMode, CPU governor, HDR hints. One profile per game, auto-applied on launch.</p><span class="tag">Proposed</span></article>
-    <article class="card"><h3>Library tools</h3><p>Collections, tags, favourites, search, sort by play time or HLTB time. Export / import your library as JSON.</p><span class="tag">Proposed</span></article>
-    <article class="card"><h3>Saves and backups</h3><p>Play-time tracking, screenshot manager, save backup to a folder or cloud (rclone). Restore in one click.</p><span class="tag">Proposed</span></article>
+    <article class="card"><h3>Auto game detection</h3><p>Scan Steam libraries, Lutris games, Heroic games (Epic / GOG), .desktop files and custom folders.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>HowLongToBeat</h3><p>Show Main Story, Main + Extra and Completionist time on each game card.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>SteamDB</h3><p>Achievements, peak players, price history, tags - cached locally for fast offline use.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Custom overlay</h3><p>FPS, frame time, CPU / GPU use and temps, clock. Move it, resize it, toggle each part. MangoHud style.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Frosted-glass UI</h3><p>Blur, transparency, accent color, density and themes. A calm UI that matches your desktop.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Auto update</h3><p>Update Moss and game metadata in the background. Tauri updater + GitHub Releases.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Proton and Wine manager</h3><p>Install Proton-GE and UMU. Per-game prefix. Per-game Proton version. Edit launch options. Install missing DLLs.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Controller emulator</h3><p>Make a DualSense (DS4) style or Xbox style virtual controller for any game. Remap buttons, dead-zone, vibration. One profile per game.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Cover art</h3><p>SteamGridDB + IGDB art, local cache. Fix a wrong cover in two clicks. Good for non-Steam games.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Performance profiles</h3><p>MangoHud profiles, GameMode, CPU governor, HDR hints. One profile per game, auto-applied on launch.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Library tools</h3><p>Collections, tags, favourites, search, sort by play time or HLTB time. Export / import as JSON.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Saves and backups</h3><p>Play-time tracking, screenshot manager, save backup to a folder or cloud (rclone). Restore in one click.</p><span class="tag">Core</span></article>
+    <article class="card"><h3>Emulator support</h3><p>RetroArch and other emulators as game sources. Later phase.</p><span class="tag">Later</span></article>
+    <article class="card"><h3>Mods, plugins, themes</h3><p>Plugin system and theme marketplace. Later phase.</p><span class="tag">Later</span></article>
   </div>
 </section>
 <section id="roadmap" class="panel">
   <h2>Roadmap - MVP first</h2>
   <div class="steps">
-    <div><b>Phase 0 - Design</b><p>This page. Agree features, name, look and tech. No app code yet.</p></div>
-    <div><b>Phase 1 - MVP</b><p>Detect Steam + .desktop games. Launch. Library grid. Frosted UI. Local cache.</p></div>
+    <div><b>Phase 0 - Design</b><p>This page. Tech and features are now decided. No app code yet.</p></div>
+    <div><b>Phase 1 - MVP</b><p>Detect Steam, Lutris and Heroic games. Launch. Library grid. Frosted UI. Cover art.</p></div>
     <div><b>Phase 2 - Data</b><p>HowLongToBeat, SteamDB, SteamGridDB. Search, collections, play time.</p></div>
-    <div><b>Phase 3 - Power</b><p>Proton manager, overlay, perf profiles, Flatpak / .deb / AppImage builds, auto update.</p></div>
+    <div><b>Phase 3 - Power</b><p>Proton manager, controller emulator, overlay, perf profiles, AppImage / .deb / Flatpak, auto update, save backups.</p></div>
     <div><b>Phase 4 - Polish</b><p>Themes, plugins, emulator support, cloud saves, translations.</p></div>
   </div>
 </section>
 <section id="stack">
-  <h2>Proposed tech stack</h2>
-  <p class="sub">Just a proposal. We can change it before we write app code.</p>
+  <h2>Tech stack - now decided</h2>
+  <p class="sub">Tauri 2 in Rust. Launchers: Steam, Lutris, Heroic. License: MIT.</p>
   <div class="grid two">
-    <article class="card"><h3>App</h3><p><b>Tauri 2</b> (Rust + web UI) - small, fast, native blur for frosted glass, system tray, auto updater built in.</p></article>
+    <article class="card"><h3>App</h3><p><b>Tauri 2</b> (Rust + web UI) - small, fast, native blur for frosted glass, system tray, auto updater.</p></article>
     <article class="card"><h3>UI</h3><p><b>TypeScript + React</b> (or Svelte). Components for game cards, themes and overlay settings.</p></article>
-    <article class="card"><h3>Data</h3><p>SQLite locally. Cache API results. Respect rate limits for SteamDB / HLTB. Keys stored in system keyring, never in git.</p></article>
+    <article class="card"><h3>Data</h3><p>SQLite locally. Cache API results. Keys in system keyring, never in git.</p></article>
     <article class="card"><h3>Distribute</h3><p>GitHub Releases: .AppImage, .deb, Flatpak. Sign releases. Publish to Flathub later.</p></article>
   </div>
-  <div class="note panel"><b>Open questions to decide together:</b> 1) Tauri or Electron? 2) Which launchers first? 3) Do we need an account / cloud sync? 4) License - MIT or GPL-3.0?</div>
+  <div class="note panel"><b>Still open:</b> 1) React or Svelte for the UI? 2) Cloud save sync in Phase 3 or later? Tell me and I update the plan.</div>
 </section>
 </main>
-<footer><span>moss - a Linux game launcher in design</span><span>Built for GitHub Pages - <a href="https://github.com/er1-cc/moss">github.com/er1-cc/moss</a></span></footer>
+<footer><span>moss - a Linux game launcher in design</span><span>MIT License - <a href="https://github.com/er1-cc/moss">github.com/er1-cc/moss</a></span></footer>
 <script src="script.js"></script>
 </body>
 </html>
