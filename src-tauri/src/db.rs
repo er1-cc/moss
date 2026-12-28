@@ -71,10 +71,51 @@ pub fn open(path: &Path) -> Result<Connection, String> {
          );
          CREATE TABLE IF NOT EXISTS plugin_state(
            name TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1
+         );
+         CREATE TABLE IF NOT EXISTS mod_state(
+           game_id TEXT NOT NULL, folder TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 0,
+           PRIMARY KEY(game_id, folder)
+         );
+         CREATE TABLE IF NOT EXISTS mod_files(
+           game_id TEXT NOT NULL, folder TEXT NOT NULL, rel_path TEXT NOT NULL,
+           PRIMARY KEY(game_id, folder, rel_path)
+         );
+         CREATE TABLE IF NOT EXISTS player_history(
+           game_id TEXT NOT NULL, at INTEGER NOT NULL, players INTEGER NOT NULL,
+           PRIMARY KEY(game_id, at)
          );",
     )
     .map_err(|e| e.to_string())?;
+    migrate_profile_columns(&conn)?;
     Ok(conn)
+}
+
+fn migrate_profile_columns(conn: &Connection) -> Result<(), String> {
+    let existing: Vec<String> = {
+        let mut stmt = conn.prepare("PRAGMA table_info(game_profiles)").map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |r| r.get::<_, String>(1))
+            .map_err(|e| e.to_string())?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r.map_err(|e| e.to_string())?);
+        }
+        out
+    };
+    let additions = [
+        ("controller_remap", "TEXT NOT NULL DEFAULT 'standard'"),
+        ("controller_device", "TEXT NOT NULL DEFAULT ''"),
+        ("virtual_pad", "INTEGER NOT NULL DEFAULT 0"),
+        ("mod_dir", "TEXT NOT NULL DEFAULT ''"),
+        ("proton_exe", "TEXT NOT NULL DEFAULT ''"),
+    ];
+    for (name, def) in additions {
+        if !existing.iter().any(|c| c == name) {
+            conn.execute(&format!("ALTER TABLE game_profiles ADD COLUMN {} {}", name, def), [])
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
 }
 
 const GAME_SELECT: &str = "SELECT g.id, g.name, g.store, g.app_id, g.install_dir, g.launch_cmd,
@@ -151,7 +192,11 @@ pub fn set_flag(conn: &Connection, table: &str, id: &str, on: bool) -> Result<()
 
 pub fn get_settings(conn: &Connection) -> Settings {
     let raw: Option<String> = conn.query_row("SELECT value FROM settings WHERE key = 'settings'", [], |r| r.get(0)).ok();
-    raw.and_then(|s| serde_json::from_str::<Settings>(&s).ok()).unwrap_or_default()
+    let mut s = raw.and_then(|s| serde_json::from_str::<Settings>(&s).ok()).unwrap_or_default();
+    if s.language.trim().is_empty() {
+        s.language = "en".to_string();
+    }
+    s
 }
 
 pub fn save_settings(conn: &Connection, s: &Settings) -> Result<(), String> {
@@ -590,7 +635,8 @@ pub fn get_profile(conn: &Connection, game_id: &str) -> Result<GameProfile, Stri
     let found = conn
         .query_row(
             "SELECT proton_name, launch_options, gamemode, hdr, fps_limit, save_paths,
-                    controller_layout, controller_deadzone, controller_vibration
+                    controller_layout, controller_deadzone, controller_vibration,
+                    controller_remap, controller_device, virtual_pad, mod_dir, proton_exe
              FROM game_profiles WHERE game_id = ?1",
             params![game_id],
             |r| {
@@ -605,31 +651,52 @@ pub fn get_profile(conn: &Connection, game_id: &str) -> Result<GameProfile, Stri
                     controller_layout: r.get(6)?,
                     controller_deadzone: r.get(7)?,
                     controller_vibration: r.get::<_, i64>(8)? != 0,
+                    controller_remap: r.get(9)?,
+                    controller_device: r.get(10)?,
+                    virtual_pad: r.get::<_, i64>(11)? != 0,
+                    mod_dir: r.get(12)?,
+                    proton_exe: r.get(13)?,
                 })
             },
         )
         .optional()
         .map_err(|e| e.to_string())?;
-    Ok(found.unwrap_or_else(|| GameProfile {
+    Ok(normalize_profile(found.unwrap_or_else(|| GameProfile {
         game_id: game_id.to_string(),
         controller_layout: "xbox".to_string(),
         controller_deadzone: 15,
         controller_vibration: true,
+        controller_remap: "standard".to_string(),
         ..Default::default()
-    }))
+    })))
+}
+
+fn normalize_profile(mut p: GameProfile) -> GameProfile {
+    if p.controller_remap.trim().is_empty() {
+        p.controller_remap = "standard".to_string();
+    }
+    if p.controller_layout.trim().is_empty() {
+        p.controller_layout = "xbox".to_string();
+    }
+    p
 }
 
 pub fn save_profile(conn: &Connection, p: &GameProfile) -> Result<(), String> {
     conn.execute(
         "INSERT INTO game_profiles(game_id, proton_name, launch_options, gamemode, hdr, fps_limit,
-             save_paths, controller_layout, controller_deadzone, controller_vibration)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+             save_paths, controller_layout, controller_deadzone, controller_vibration,
+             controller_remap, controller_device, virtual_pad, mod_dir, proton_exe)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)
          ON CONFLICT(game_id) DO UPDATE SET
            proton_name=excluded.proton_name, launch_options=excluded.launch_options,
            gamemode=excluded.gamemode, hdr=excluded.hdr, fps_limit=excluded.fps_limit,
            save_paths=excluded.save_paths, controller_layout=excluded.controller_layout,
            controller_deadzone=excluded.controller_deadzone,
-           controller_vibration=excluded.controller_vibration",
+           controller_vibration=excluded.controller_vibration,
+           controller_remap=excluded.controller_remap,
+           controller_device=excluded.controller_device,
+           virtual_pad=excluded.virtual_pad, mod_dir=excluded.mod_dir,
+           proton_exe=excluded.proton_exe",
         params![
             p.game_id,
             p.proton_name,
@@ -640,7 +707,12 @@ pub fn save_profile(conn: &Connection, p: &GameProfile) -> Result<(), String> {
             p.save_paths,
             p.controller_layout,
             p.controller_deadzone,
-            if p.controller_vibration { 1 } else { 0 }
+            if p.controller_vibration { 1 } else { 0 },
+            p.controller_remap,
+            p.controller_device,
+            if p.virtual_pad { 1 } else { 0 },
+            p.mod_dir,
+            p.proton_exe
         ],
     )
     .map(|_| ())
@@ -819,6 +891,107 @@ pub fn achievement_summary(conn: &Connection) -> Result<Vec<AchievementSummary>,
                 fetched_at: r.get(6)?,
                 last_unlocked_at: r.get(7)?,
             })
+        })
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r.map_err(|e| e.to_string())?);
+    }
+    Ok(out)
+}
+
+// ---------- Mods and player history ----------
+
+pub fn mod_enabled(conn: &Connection, game_id: &str, folder: &str) -> bool {
+    conn.query_row(
+        "SELECT enabled FROM mod_state WHERE game_id = ?1 AND folder = ?2",
+        params![game_id, folder],
+        |r| r.get::<_, i64>(0),
+    )
+    .map(|v| v != 0)
+    .unwrap_or(false)
+}
+
+pub fn set_mod_enabled(conn: &Connection, game_id: &str, folder: &str, enabled: bool) -> Result<(), String> {
+    conn.execute(
+        "INSERT OR REPLACE INTO mod_state(game_id, folder, enabled) VALUES (?1, ?2, ?3)",
+        params![game_id, folder, if enabled { 1 } else { 0 }],
+    )
+    .map(|_| ())
+    .map_err(|e| e.to_string())
+}
+
+pub fn delete_mod_state(conn: &Connection, game_id: &str, folder: &str) -> Result<(), String> {
+    conn.execute(
+        "DELETE FROM mod_state WHERE game_id = ?1 AND folder = ?2",
+        params![game_id, folder],
+    )
+    .map(|_| ())
+    .map_err(|e| e.to_string())?;
+    conn.execute(
+        "DELETE FROM mod_files WHERE game_id = ?1 AND folder = ?2",
+        params![game_id, folder],
+    )
+    .map(|_| ())
+    .map_err(|e| e.to_string())
+}
+
+pub fn add_mod_files(conn: &Connection, game_id: &str, folder: &str, files: &[String]) -> Result<(), String> {
+    for f in files {
+        conn.execute(
+            "INSERT OR IGNORE INTO mod_files(game_id, folder, rel_path) VALUES (?1, ?2, ?3)",
+            params![game_id, folder, f],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+pub fn mod_files(conn: &Connection, game_id: &str, folder: &str) -> Result<Vec<String>, String> {
+    let mut stmt = conn
+        .prepare("SELECT rel_path FROM mod_files WHERE game_id = ?1 AND folder = ?2")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map(params![game_id, folder], |r| r.get::<_, String>(0))
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r.map_err(|e| e.to_string())?);
+    }
+    Ok(out)
+}
+
+pub fn clear_mod_files(conn: &Connection, game_id: &str, folder: &str) -> Result<(), String> {
+    conn.execute(
+        "DELETE FROM mod_files WHERE game_id = ?1 AND folder = ?2",
+        params![game_id, folder],
+    )
+    .map(|_| ())
+    .map_err(|e| e.to_string())
+}
+
+pub fn add_player_point(conn: &Connection, game_id: &str, at: i64, players: i64) -> Result<(), String> {
+    conn.execute(
+        "INSERT OR REPLACE INTO player_history(game_id, at, players) VALUES (?1, ?2, ?3)",
+        params![game_id, at, players],
+    )
+    .map(|_| ())
+    .map_err(|e| e.to_string())?;
+    conn.execute(
+        "DELETE FROM player_history WHERE game_id = ?1 AND at NOT IN (SELECT at FROM player_history WHERE game_id = ?1 ORDER BY at DESC LIMIT 400)",
+        params![game_id],
+    )
+    .map(|_| ())
+    .map_err(|e| e.to_string())
+}
+
+pub fn list_player_history(conn: &Connection, game_id: &str) -> Result<Vec<crate::models::PlayerPoint>, String> {
+    let mut stmt = conn
+        .prepare("SELECT at, players FROM player_history WHERE game_id = ?1 ORDER BY at ASC")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map(params![game_id], |r| {
+            Ok(crate::models::PlayerPoint { at: r.get(0)?, players: r.get(1)? })
         })
         .map_err(|e| e.to_string())?;
     let mut out = Vec::new();
