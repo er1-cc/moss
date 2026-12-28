@@ -11,6 +11,8 @@ pub struct Game {
     pub cover_url: Option<String>,
     pub play_seconds: i64,
     pub last_played: Option<i64>,
+    pub hidden: bool,
+    pub favourite: bool,
 }
 
 impl Game {
@@ -25,6 +27,8 @@ impl Game {
             cover_url,
             play_seconds: 0,
             last_played: None,
+            hidden: false,
+            favourite: false,
         }
     }
 }
@@ -61,8 +65,11 @@ pub struct RecapTop {
 #[derive(Serialize)]
 pub struct Recap {
     pub period: String,
+    pub label: String,
+    pub available: bool,
     pub total_seconds: i64,
     pub prev_total_seconds: i64,
     pub games_played: i64,
+    pub days_played: i64,
     pub top: Vec<RecapTop>,
 }
