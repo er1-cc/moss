@@ -15,7 +15,9 @@ pub fn open(path: &Path) -> Result<Connection, String> {
            id INTEGER PRIMARY KEY AUTOINCREMENT, game_id TEXT NOT NULL,
            started_at INTEGER NOT NULL, ended_at INTEGER
          );
-         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);",
+         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+         CREATE TABLE IF NOT EXISTS hidden_games(game_id TEXT PRIMARY KEY);
+         CREATE TABLE IF NOT EXISTS favourites(game_id TEXT PRIMARY KEY);",
     )
     .map_err(|e| e.to_string())?;
     Ok(conn)
@@ -24,7 +26,9 @@ pub fn open(path: &Path) -> Result<Connection, String> {
 const GAME_SELECT: &str = "SELECT g.id, g.name, g.store, g.app_id, g.install_dir, g.launch_cmd, g.cover_url,
   COALESCE((SELECT SUM(COALESCE(s.ended_at, s.started_at) - s.started_at) FROM sessions s
             WHERE s.game_id = g.id AND s.ended_at IS NOT NULL), 0),
-  (SELECT MAX(s.started_at) FROM sessions s WHERE s.game_id = g.id)
+  (SELECT MAX(s.started_at) FROM sessions s WHERE s.game_id = g.id),
+  (SELECT COUNT(*) FROM hidden_games h WHERE h.game_id = g.id),
+  (SELECT COUNT(*) FROM favourites f WHERE f.game_id = g.id)
   FROM games g";
 
 fn row_to_game(r: &Row) -> rusqlite::Result<Game> {
@@ -38,6 +42,8 @@ fn row_to_game(r: &Row) -> rusqlite::Result<Game> {
         cover_url: r.get(6)?,
         play_seconds: r.get(7)?,
         last_played: r.get(8)?,
+        hidden: r.get::<_, i64>(9)? != 0,
+        favourite: r.get::<_, i64>(10)? != 0,
     })
 }
 
@@ -78,6 +84,16 @@ pub fn get_game(conn: &Connection, id: &str) -> Result<Game, String> {
     conn.query_row(&sql, params![id], row_to_game).map_err(|_| format!("No game with id {}", id))
 }
 
+pub fn set_flag(conn: &Connection, table: &str, id: &str, on: bool) -> Result<(), String> {
+    let sql = if on {
+        format!("INSERT OR IGNORE INTO {} (game_id) VALUES (?1)", table)
+    } else {
+        format!("DELETE FROM {} WHERE game_id = ?1", table)
+    };
+    conn.execute(&sql, params![id]).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 pub fn get_settings(conn: &Connection) -> Settings {
     let raw: Option<String> = conn.query_row("SELECT value FROM settings WHERE key = 'settings'", [], |r| r.get(0)).ok();
     raw.and_then(|s| serde_json::from_str::<Settings>(&s).ok()).unwrap_or_default()
@@ -98,16 +114,37 @@ fn local_month_start(y: i32, m: u32) -> i64 {
         .unwrap_or(0)
 }
 
-fn period_bounds(period: &str) -> (i64, i64, i64, i64) {
+fn month_name(m: u32) -> &'static str {
+    match m {
+        1 => "January", 2 => "February", 3 => "March", 4 => "April",
+        5 => "May", 6 => "June", 7 => "July", 8 => "August",
+        9 => "September", 10 => "October", 11 => "November", _ => "December",
+    }
+}
+
+/// Recap covers only finished periods: last full month, or last full year.
+fn period_bounds(period: &str) -> (i64, i64, i64, i64, String) {
     let now = Local::now();
     let y = now.year();
     let m = now.month();
     if period == "year" {
-        (local_month_start(y, 1), local_month_start(y + 1, 1), local_month_start(y - 1, 1), local_month_start(y, 1))
+        (
+            local_month_start(y - 1, 1),
+            local_month_start(y, 1),
+            local_month_start(y - 2, 1),
+            local_month_start(y - 1, 1),
+            format!("{}", y - 1),
+        )
     } else {
-        let (ny, nm) = if m == 12 { (y + 1, 1) } else { (y, m + 1) };
-        let (py, pm) = if m == 1 { (y - 1, 12) } else { (y, m - 1) };
-        (local_month_start(y, m), local_month_start(ny, nm), local_month_start(py, pm), local_month_start(y, m))
+        let (ly, lm) = if m == 1 { (y - 1, 12) } else { (y, m - 1) };
+        let (py, pm) = if lm == 1 { (ly - 1, 12) } else { (ly, lm - 1) };
+        (
+            local_month_start(ly, lm),
+            local_month_start(y, m),
+            local_month_start(py, pm),
+            local_month_start(ly, lm),
+            format!("{} {}", month_name(lm), ly),
+        )
     }
 }
 
@@ -121,12 +158,19 @@ fn period_total(conn: &Connection, from: i64, to: i64) -> Result<i64, String> {
 }
 
 pub fn get_recap(conn: &Connection, period: &str) -> Result<Recap, String> {
-    let (from, to, prev_from, prev_to) = period_bounds(period);
+    let (from, to, prev_from, prev_to, label) = period_bounds(period);
     let total_seconds = period_total(conn, from, to)?;
     let prev_total_seconds = period_total(conn, prev_from, prev_to)?;
     let games_played: i64 = conn
         .query_row(
             "SELECT COUNT(DISTINCT game_id) FROM sessions WHERE ended_at IS NOT NULL AND started_at >= ?1 AND started_at < ?2",
+            params![from, to],
+            |r| r.get(0),
+        )
+        .map_err(|e| e.to_string())?;
+    let days_played: i64 = conn
+        .query_row(
+            "SELECT COUNT(DISTINCT date(started_at, 'unixepoch', 'localtime')) FROM sessions WHERE ended_at IS NOT NULL AND started_at >= ?1 AND started_at < ?2",
             params![from, to],
             |r| r.get(0),
         )
@@ -139,5 +183,15 @@ pub fn get_recap(conn: &Connection, period: &str) -> Result<Recap, String> {
         .map_err(|e| e.to_string())?
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())?;
-    Ok(Recap { period: period.to_string(), total_seconds, prev_total_seconds, games_played, top })
+    let available = games_played > 0 || total_seconds > 0;
+    Ok(Recap {
+        period: period.to_string(),
+        label,
+        available,
+        total_seconds,
+        prev_total_seconds,
+        games_played,
+        days_played,
+        top,
+    })
 }

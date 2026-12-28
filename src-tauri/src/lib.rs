@@ -29,6 +29,8 @@ pub fn run() {
             commands::scan_games,
             commands::list_games,
             commands::launch_game,
+            commands::set_hidden,
+            commands::set_favourite,
             commands::get_settings,
             commands::save_settings,
             commands::get_recap

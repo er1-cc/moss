@@ -35,6 +35,18 @@ pub fn launch_game(state: State<'_, AppState>, id: String) -> Result<(), String>
 }
 
 #[tauri::command]
+pub fn set_hidden(state: State<'_, AppState>, id: String, hidden: bool) -> Result<(), String> {
+    let conn = lock(&state)?;
+    db::set_flag(&conn, "hidden_games", &id, hidden)
+}
+
+#[tauri::command]
+pub fn set_favourite(state: State<'_, AppState>, id: String, favourite: bool) -> Result<(), String> {
+    let conn = lock(&state)?;
+    db::set_flag(&conn, "favourites", &id, favourite)
+}
+
+#[tauri::command]
 pub fn get_settings(state: State<'_, AppState>) -> Result<Settings, String> {
     let conn = lock(&state)?;
     Ok(db::get_settings(&conn))
