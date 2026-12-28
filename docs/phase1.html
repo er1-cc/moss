@@ -41,7 +41,7 @@ h3.sh{font-size:18px;margin:26px 0 10px}
 <div class="bg" aria-hidden="true"></div>
 <header class="nav">
   <a class="logo" href="index.html">moss</a>
-  <nav><a href="index.html">Home</a><a href="https://github.com/er1-cc/moss">GitHub</a></nav>
+  <nav><a href="index.html">Home</a><a class="btn" href="https://github.com/er1-cc/moss">GitHub</a></nav>
 </header>
 <main>
 <p class="eyebrow">PHASE 1 - DESIGN ONLY - NO GAME DETECTION CODE YET</p>
@@ -50,7 +50,7 @@ h3.sh{font-size:18px;margin:26px 0 10px}
 
 <h3 class="sh">S2 - Library (home)</h3>
 <div class="app">
-  <div class="side"><b>moss</b><span class="on">Library</span><span>Achievements</span><span>Proton</span><span>Controllers</span><span>Overlay</span><span>Performance</span><span>Cloud sync</span><span>Settings</span><small>Last scan 10:02<br/>v0.1.0 - MIT</small></div>
+  <div class="side"><b>moss</b><span class="on">Library</span><span>Recap</span><span>Achievements</span><span>Proton</span><span>Controllers</span><span>Overlay</span><span>Performance</span><span>Cloud sync</span><span>Settings</span><small>Last scan 10:02<br/>v0.1.0 - MIT</small></div>
   <div class="main2">
     <div class="topbar"><div class="search">Search games... (Ctrl+K)</div><span class="pill on">All</span><span class="pill">Steam</span><span class="pill">Lutris</span><span class="pill">Heroic</span><span class="pill">Favourites</span></div>
     <div class="cards">
@@ -59,7 +59,7 @@ h3.sh{font-size:18px;margin:26px 0 10px}
       <div class="gc"><div class="art"><i>Heroic - 88h</i></div><div class="meta"><b>Elden Ring</b><small>Main story 58h</small></div></div>
       <div class="gc"><div class="art"><i>Lutris - 12h</i></div><div class="meta"><b>Hades II</b><small>Main story 30h</small></div></div>
     </div>
-    <p class="small" style="margin-top:12px">Hover a card: Play button + menu. Click: game detail. Right-click: launch options.</p>
+    <p class="small" style="margin-top:12px">Card play time = total hours from all real sessions. Hover: Play + menu. Click: detail. Right-click: launch options.</p>
   </div>
 </div>
 
@@ -71,7 +71,7 @@ h3.sh{font-size:18px;margin:26px 0 10px}
     <div class="cols">
       <div class="rows">
         <div class="row"><b>Elden Ring</b><small>Heroic - Epic</small></div>
-        <div class="row"><span>Play time</span><small>88h</small></div>
+        <div class="row"><span>Play time</span><small>88h - 26 sessions</small></div>
         <div class="row"><span>HowLongToBeat</span><small>Main 58h / Extra 100h / 100% 133h</small></div>
         <div class="row"><span>SteamDB</span><small>Peak 953k players - 92% positive</small></div>
         <div class="row"><span>Proton</span><small>GE-Proton9-20</small></div>
@@ -97,6 +97,27 @@ h3.sh{font-size:18px;margin:26px 0 10px}
       <div class="row"><span>Hades II</span><small>10 / 81 - 12%</small></div>
     </div>
     <p class="small" style="margin-top:10px">Rows show icon, name, description, global unlock % and your unlock time. Source: Steam Web API + SteamDB. No source = no achievements shown.</p>
+  </div>
+</div>
+
+<h3 class="sh">S11 - Recap (month and year)</h3>
+<div class="app">
+  <div class="side"><b>moss</b><span>Library</span><span class="on">Recap</span><span>Achievements</span><small>April 2026</small></div>
+  <div class="main2">
+    <div class="btnrow" style="margin:0 0 12px"><span class="pill on">Month</span><span class="pill">Year</span><span class="pill">April 2026 v</span></div>
+    <div class="cards">
+      <div class="gc"><div class="meta" style="padding:14px"><b>38.5 h played</b><small>+12% vs March</small></div></div>
+      <div class="gc"><div class="meta" style="padding:14px"><b>7 games</b><small>+2 new games</small></div></div>
+      <div class="gc"><div class="meta" style="padding:14px"><b>14 achievements</b><small>+5 vs March</small></div></div>
+      <div class="gc"><div class="meta" style="padding:14px"><b>Elden Ring</b><small>Most played - 18.2 h</small></div></div>
+    </div>
+    <div class="rows" style="margin-top:12px">
+      <div class="row"><span>Top games</span><small>Elden Ring 18h - Hades II 9h - BG3 6h</small></div>
+      <div class="row"><span>Latest unlocks</span><small>Icon + name + time (real unlocks only)</small></div>
+      <div class="row"><span>Play-time chart</span><small>One bar per day (month) or per month (year)</small></div>
+      <div class="row"><span>Empty state</span><small>"No sessions this month yet. Play a game to start your recap."</small></div>
+    </div>
+    <p class="small" style="margin-top:10px">All numbers come from real play sessions and real achievement unlock times in SQLite. Works offline. No fake numbers.</p>
   </div>
 </div>
 
@@ -136,34 +157,40 @@ h3.sh{font-size:18px;margin:26px 0 10px}
 
 <h3 class="sh">S8 / S9 / S10 - Performance, Cloud sync, Settings</h3>
 <div class="cols">
-  <div class="app" style="grid-template-columns:1fr;min-height:0"><div class="main2"><b>S8 Performance</b>
-    <div class="rows" style="margin-top:10px">
-      <div class="row"><span>MangoHud config</span><small>Per game</small></div>
-      <div class="row"><span>GameMode</span><small>On</small></div>
-      <div class="row"><span>CPU governor</span><small>performance</small></div>
-      <div class="row"><span>HDR hints</span><small>Auto</small></div>
-      <div class="row"><span>FPS cap</span><small>144</small></div>
+  <div class="app" style="grid-template-columns:1fr;min-height:0">
+    <div class="main2"><b>S8 Performance</b>
+      <div class="rows" style="margin-top:10px">
+        <div class="row"><span>MangoHud config</span><small>Per game</small></div>
+        <div class="row"><span>GameMode</span><small>On</small></div>
+        <div class="row"><span>CPU governor</span><small>performance</small></div>
+        <div class="row"><span>HDR hints</span><small>Auto</small></div>
+        <div class="row"><span>FPS cap</span><small>144</small></div>
+      </div>
     </div>
-  </div></div>
-  <div class="app" style="grid-template-columns:1fr;min-height:0"><div class="main2"><b>S9 Cloud sync</b>
-    <div class="rows" style="margin-top:10px">
-      <div class="row"><span>rclone remote</span><small>my-drive:moss</small></div>
-      <div class="row"><span>Sync saves + library</span><small>On</small></div>
-      <div class="row"><span>Last sync</span><small>10:00</small></div>
-      <div class="row"><span>Export / Import JSON</span><small>Buttons</small></div>
-    </div>
-    <p class="small" style="margin-top:8px">No Moss account. No Moss server.</p>
-  </div></div>
-</div>
-<div class="app" style="grid-template-columns:1fr;min-height:0"><div class="main2"><b>S10 Settings</b>
-  <div class="rows" style="margin-top:10px">
-    <div class="row"><span>General</span><small>Start on login, tray, language</small></div>
-    <div class="row"><span>Appearance</span><small>Theme, accent, blur, density</small></div>
-    <div class="row"><span>Library</span><small>Scan folders, launchers, rescan</small></div>
-    <div class="row"><span>Data and API</span><small>Keys in system keyring</small></div>
-    <div class="row"><span>Updates</span><small>Auto update, version, check now</small></div>
   </div>
-</div></div>
+  <div class="app" style="grid-template-columns:1fr;min-height:0">
+    <div class="main2"><b>S9 Cloud sync</b>
+      <div class="rows" style="margin-top:10px">
+        <div class="row"><span>rclone remote</span><small>my-drive:moss</small></div>
+        <div class="row"><span>Sync saves + library</span><small>On</small></div>
+        <div class="row"><span>Last sync</span><small>10:00</small></div>
+        <div class="row"><span>Export / Import JSON</span><small>Buttons</small></div>
+      </div>
+      <p class="small" style="margin-top:8px">No Moss account. No Moss server.</p>
+    </div>
+  </div>
+</div>
+<div class="app" style="grid-template-columns:1fr;min-height:0">
+  <div class="main2"><b>S10 Settings</b>
+    <div class="rows" style="margin-top:10px">
+      <div class="row"><span>General</span><small>Start on login, tray, language</small></div>
+      <div class="row"><span>Appearance</span><small>Theme, accent, blur, density</small></div>
+      <div class="row"><span>Library</span><small>Scan folders, launchers, rescan</small></div>
+      <div class="row"><span>Data and API</span><small>Keys in system keyring</small></div>
+      <div class="row"><span>Updates</span><small>Auto update, version, check now</small></div>
+    </div>
+  </div>
+</div>
 
 <h3 class="sh">Tauri 2 + React file structure</h3>
 <div class="panel" style="padding:20px;font-family:monospace;font-size:13px;line-height:1.7;white-space:pre;overflow:auto">moss/
@@ -172,7 +199,7 @@ h3.sh{font-size:18px;margin:26px 0 10px}
 │  ├─ App.tsx, routes.tsx, types.ts
 │  ├─ styles/ (theme.css, glass.css)
 │  ├─ components/ (Sidebar, GameCard, AchievementRow, ...)
-│  ├─ screens/ (Onboarding, Library, GameDetail, Achievements,
+│  ├─ screens/ (Onboarding, Library, Recap, GameDetail, Achievements,
 │  │           Proton, Controllers, Overlay, Performance,
 │  │           CloudSync, Settings)
 │  ├─ stores/ (library, settings, ui)
@@ -182,11 +209,11 @@ h3.sh{font-size:18px;margin:26px 0 10px}
 │  └─ src/
 │     ├─ main.rs, lib.rs, state.rs, error.rs
 │     ├─ models/ (game, achievement, profile, settings)
-│     ├─ db/ (SQLite + migrations)
+│     ├─ db/ (SQLite + play_sessions + migrations)
 │     ├─ sources/ (steam.rs, lutris.rs, heroic.rs, desktop.rs)
 │     ├─ services/ (launcher, proton, controller, overlay,
-│     │            performance, achievements, hltb, steamdb,
-│     │            artwork, cloud, saves, updater)
+│     │            performance, achievements, recap, hltb,
+│     │            steamdb, artwork, cloud, saves, updater)
 │     └─ commands/ (thin #[tauri::command] wrappers for each screen)
 └─ .github/workflows/ (build.yml, pages.yml)</div>
 
