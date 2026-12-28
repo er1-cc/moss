@@ -1,15 +1,76 @@
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useLibrary } from '../stores/library';
 import { formatDate, formatDuration } from '../lib/format';
+import { getAchievements } from '../lib/tauri';
+import type { Achievement, AchievementsView } from '../types';
+
+type DetailTab = 'overview' | 'achievements';
+type AchFilter = 'all' | 'unlocked' | 'locked';
+
+function num(n: number | null | undefined): string {
+  return n == null ? '-' : n.toLocaleString();
+}
+
+function pct(part: number, total: number): number {
+  return total > 0 ? Math.min(100, Math.round((part / total) * 100)) : 0;
+}
+
+function achIcon(a: Achievement): string {
+  return a.unlocked ? a.icon_url || a.icon_gray : a.icon_gray || a.icon_url;
+}
+
+function sourceLabel(source: string): string {
+  if (source === 'Steam API') return 'Steam Web API';
+  if (source === 'Steam local cache') return 'Steam local cache';
+  return source || 'Steam';
+}
 
 export default function GameDetail() {
   const { id } = useParams();
+  const [params, setParams] = useSearchParams();
   const games = useLibrary((s) => s.games);
+  const meta = useLibrary((s) => s.meta);
   const play = useLibrary((s) => s.play);
   const refresh = useLibrary((s) => s.refresh);
+  const refreshOne = useLibrary((s) => s.refreshOne);
   const toggleHidden = useLibrary((s) => s.toggleHidden);
   const toggleFavourite = useLibrary((s) => s.toggleFavourite);
   const game = games.find((g) => g.id === decodeURIComponent(id ?? ''));
+  const tab: DetailTab = params.get('tab') === 'achievements' ? 'achievements' : 'overview';
+
+  const [ach, setAch] = useState<AchievementsView | null>(null);
+  const [achError, setAchError] = useState<string | null>(null);
+  const [achLoading, setAchLoading] = useState(false);
+  const [achVersion, setAchVersion] = useState(0);
+  const [achFilter, setAchFilter] = useState<AchFilter>('all');
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshMsg, setRefreshMsg] = useState<string | null>(null);
+  const gameId = game?.id;
+
+  useEffect(() => {
+    if (!gameId) {
+      setAch(null);
+      return;
+    }
+    let live = true;
+    setAchLoading(true);
+    getAchievements(gameId)
+      .then((v) => {
+        if (!live) return;
+        setAch(v);
+        setAchError(null);
+        setAchLoading(false);
+      })
+      .catch((e) => {
+        if (!live) return;
+        setAchError(String(e));
+        setAchLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [gameId, achVersion]);
 
   if (!game) {
     return (
@@ -28,6 +89,40 @@ export default function GameDetail() {
     await play(game.id);
     window.setTimeout(() => void refresh(), 1500);
   }
+
+  async function onRefresh() {
+    if (!game) return;
+    setRefreshing(true);
+    setRefreshMsg(null);
+    const report = await refreshOne(game.id, true);
+    setRefreshing(false);
+    setAchVersion((v) => v + 1);
+    if (!report) {
+      setRefreshMsg('Could not refresh data.');
+    } else if (report.errors.length > 0) {
+      setRefreshMsg(`Some data could not load: ${report.errors[0]}`);
+    } else {
+      setRefreshMsg('Data updated.');
+    }
+  }
+
+  function setTab(next: DetailTab) {
+    if (next === 'overview') setParams({}, { replace: true });
+    else setParams({ tab: 'achievements' }, { replace: true });
+  }
+
+  const m = meta[game.id];
+  const hltb = m?.hltb ?? null;
+  const stats = m?.stats ?? null;
+  const allAch = ach?.game_id === game.id ? ach.achievements : [];
+  const sync = ach?.game_id === game.id ? ach.sync : null;
+  const filteredAch = allAch.filter((a) => {
+    if (achFilter === 'unlocked') return a.unlocked;
+    if (achFilter === 'locked') return !a.unlocked;
+    return true;
+  });
+  const unlockedCount = allAch.filter((a) => a.unlocked).length;
+  const totalCount = allAch.length;
 
   return (
     <div>
@@ -54,7 +149,7 @@ export default function GameDetail() {
               aria-label={game.favourite ? 'Remove from favourites' : 'Add to favourites'}
               onClick={() => void toggleFavourite(game.id, !game.favourite)}
             >
-              {game.favourite ? '\u2605' : '\u2606'}
+              {game.favourite ? '★' : '☆'}
             </button>
           </div>
         </div>
@@ -63,51 +158,294 @@ export default function GameDetail() {
           <p className="sub">
             Source: {game.store}
             {game.hidden && ' - hidden from the library'}
+            {m?.cover_source && ` - cover from ${m.cover_source}`}
           </p>
           <div className="row" style={{ flexWrap: 'wrap' }}>
             <button className="btn primary" onClick={() => void onPlay()}>
               Play
             </button>
             <button className="btn" onClick={() => void toggleFavourite(game.id, !game.favourite)}>
-              {game.favourite ? '\u2605 Favourite' : '\u2606 Favourite'}
+              {game.favourite ? '★ Favourite' : '☆ Favourite'}
             </button>
             <button className="btn" onClick={() => void toggleHidden(game.id, !game.hidden)}>
               {game.hidden ? 'Unhide game' : 'Hide game'}
             </button>
+            <button className="btn" disabled={refreshing} onClick={() => void onRefresh()}>
+              {refreshing ? 'Refreshing...' : 'Refresh data'}
+            </button>
+          </div>
+          {refreshMsg && (
+            <p className="note" style={{ marginTop: 10 }}>
+              {refreshMsg}
+            </p>
+          )}
+
+          <div className="tabs">
+            <button className={'tab' + (tab === 'overview' ? ' on' : '')} onClick={() => setTab('overview')}>
+              Overview
+            </button>
+            <button
+              className={'tab' + (tab === 'achievements' ? ' on' : '')}
+              onClick={() => setTab('achievements')}
+            >
+              Achievements{totalCount > 0 ? ` (${unlockedCount}/${totalCount})` : ''}
+            </button>
           </div>
 
-          <div className="panel pad" style={{ marginTop: 18 }}>
-            <div className="field">
-              <label>Play time</label>
-              <span>{formatDuration(game.play_seconds)}</span>
+          {tab === 'overview' && (
+            <>
+              <div className="panel pad" style={{ marginTop: 12 }}>
+                <div className="field">
+                  <label>Play time</label>
+                  <span>{formatDuration(game.play_seconds)}</span>
+                </div>
+                <div className="field">
+                  <label>Last played</label>
+                  <span>{formatDate(game.last_played)}</span>
+                </div>
+                <div className="field">
+                  <label>HowLongToBeat</label>
+                  <span style={{ maxWidth: '65%', textAlign: 'right' }}>
+                    {hltb ? (
+                      <>
+                        Main {formatDuration(hltb.main_seconds)}
+                        {hltb.extra_seconds > 0 && ` / Main + Extra ${formatDuration(hltb.extra_seconds)}`}
+                        {hltb.completionist_seconds > 0 &&
+                          ` / Completionist ${formatDuration(hltb.completionist_seconds)}`}
+                        <div className="hint">Source: HowLongToBeat</div>
+                      </>
+                    ) : m?.hltb_checked ? (
+                      'No data on HowLongToBeat'
+                    ) : (
+                      'Not loaded yet'
+                    )}
+                  </span>
+                </div>
+                {game.store === 'steam' && (
+                  <div className="field">
+                    <label>SteamDB stats</label>
+                    <span style={{ maxWidth: '65%', textAlign: 'right' }}>
+                      {stats ? (
+                        <>
+                          {stats.peak_players != null && (
+                            <>
+                              Peak {num(stats.peak_players)} players (
+                              {stats.peak_scope === 'all-time'
+                                ? 'all-time'
+                                : stats.peak_scope === 'today'
+                                  ? 'today'
+                                  : 'recorded'}
+                              <br />
+                            </>
+                          )}
+                          {stats.review_percent != null ? (
+                            <>
+                              {Math.round(stats.review_percent)}% positive
+                              {stats.review_label ? ` - ${stats.review_label}` : ''}
+                              {stats.review_total != null ? ` (${num(stats.review_total)} reviews)` : ''}
+                            </>
+                          ) : (
+                            'No review score'
+                          )}
+                          {stats.current_players != null && (
+                            <>
+                              <br />
+                              {num(stats.current_players)} playing now
+                            </>
+                          )}
+                          <div className="hint">
+                            Source: {stats.source}. SteamDB has no public API, so Moss uses Steam chart data.
+                          </div>
+                        </>
+                      ) : m?.stats_checked ? (
+                        'No data'
+                      ) : (
+                        'Not loaded yet'
+                      )}
+                    </span>
+                  </div>
+                )}
+                <div className="field">
+                  <label>Achievements</label>
+                  <span style={{ maxWidth: '65%', textAlign: 'right' }}>
+                    {game.store !== 'steam'
+                      ? 'Steam games only'
+                      : sync && sync.total > 0
+                        ? `${sync.unlocked} / ${sync.total} unlocked`
+                        : sync?.status === 'none'
+                          ? 'No Steam achievements'
+                          : achLoading
+                            ? 'Loading...'
+                            : 'Not loaded yet'}
+                    {sync && sync.total > 0 && (
+                      <div className="hint">Source: {sourceLabel(sync.source)}</div>
+                    )}
+                  </span>
+                </div>
+                <div className="field">
+                  <label>App ID</label>
+                  <span>
+                    <code>{game.app_id}</code>
+                  </span>
+                </div>
+                <div className="field">
+                  <label>Install folder</label>
+                  <span style={{ maxWidth: '60%', overflowWrap: 'anywhere', textAlign: 'right' }}>
+                    {game.install_dir || 'Not reported by the source'}
+                  </span>
+                </div>
+                <div className="field">
+                  <label>Launch command</label>
+                  <span style={{ maxWidth: '60%', overflowWrap: 'anywhere', textAlign: 'right' }}>
+                    <code>{game.launch_cmd}</code>
+                  </span>
+                </div>
+              </div>
+              <p className="note" style={{ marginTop: 12 }}>
+                Play time comes from Moss sessions. HLTB times, Steam chart stats and achievements come from real
+                sources and are cached locally. Proton, controller and overlay settings are in Phase 3.
+              </p>
+            </>
+          )}
+
+          {tab === 'achievements' && (
+            <div className="panel pad" style={{ marginTop: 12 }}>
+              {achError && <p className="error">{achError}</p>}
+              {achLoading && (!ach || ach.game_id !== game.id) && <p className="note">Loading achievements...</p>}
+
+              {ach && ach.game_id === game.id && (
+                <>
+                  {!ach.supported && (
+                    <>
+                      <h2>Achievements come only from Steam</h2>
+                      <p className="note" style={{ marginTop: 0 }}>
+                        {game.name} is a {game.store} game. Moss does not show made-up achievements for other
+                        stores.
+                      </p>
+                    </>
+                  )}
+
+                  {ach.supported && achError === null && allAch.length === 0 && (
+                    <>
+                      {sync?.status === 'error' ? (
+                        <>
+                          <h2>Could not load achievements</h2>
+                          <p className="note" style={{ marginTop: 0 }}>
+                            {sync.message || 'Steam returned an error.'}
+                          </p>
+                        </>
+                      ) : sync?.status === 'none' ? (
+                        <>
+                          <h2>No Steam achievements</h2>
+                          <p className="note" style={{ marginTop: 0 }}>
+                            Steam has no achievement list for this game.
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <h2>No achievements loaded yet</h2>
+                          <p className="note" style={{ marginTop: 0 }}>
+                            Moss found no local Steam achievement cache for this game. Start Steam and launch the
+                            game once, or add a Steam Web API key in Settings to sync online.
+                          </p>
+                        </>
+                      )}
+                      <Link className="btn" to="/settings">
+                        Open Settings
+                      </Link>
+                    </>
+                  )}
+
+                  {allAch.length > 0 && sync && (
+                    <>
+                      <div className="ach-head">
+                        <div>
+                          <b>{sync.unlocked}</b> of <b>{sync.total}</b> unlocked
+                          <div className="hint">{pct(sync.unlocked, sync.total)}% complete</div>
+                        </div>
+                        <div className="ach-source">
+                          Source: {sourceLabel(sync.source)}
+                          <br />
+                          Sync: {formatDate(sync.fetched_at)}
+                        </div>
+                      </div>
+                      <div className="progress" aria-label="Achievement progress">
+                        <i style={{ width: `${pct(sync.unlocked, sync.total)}%` }} />
+                      </div>
+
+                      <div className="chips" style={{ marginTop: 14 }}>
+                        <button
+                          className={'chip' + (achFilter === 'all' ? ' on' : '')}
+                          onClick={() => setAchFilter('all')}
+                        >
+                          All ({totalCount})
+                        </button>
+                        <button
+                          className={'chip' + (achFilter === 'unlocked' ? ' on' : '')}
+                          onClick={() => setAchFilter('unlocked')}
+                        >
+                          Unlocked ({unlockedCount})
+                        </button>
+                        <button
+                          className={'chip' + (achFilter === 'locked' ? ' on' : '')}
+                          onClick={() => setAchFilter('locked')}
+                        >
+                          Locked ({totalCount - unlockedCount})
+                        </button>
+                      </div>
+
+                      <div className="ach-list">
+                        {filteredAch.length === 0 ? (
+                          <p className="note">No achievements in this filter.</p>
+                        ) : (
+                          filteredAch.map((a) => {
+                            const icon = achIcon(a);
+                            const desc = a.hidden && !a.unlocked ? 'Hidden achievement' : a.description;
+                            return (
+                              <div key={a.apiname} className={'ach-row' + (a.unlocked ? ' unlocked' : ' locked')}>
+                                {icon ? (
+                                  <img
+                                    className="ach-icon"
+                                    src={icon}
+                                    alt=""
+                                    loading="lazy"
+                                    onError={(e) => {
+                                      e.currentTarget.style.display = 'none';
+                                    }}
+                                  />
+                                ) : (
+                                  <span className="ach-icon fallback">★</span>
+                                )}
+                                <div className="ach-main">
+                                  <div className="ach-name">{a.name || a.apiname}</div>
+                                  {desc && <div className="ach-desc">{desc}</div>}
+                                </div>
+                                <div className="ach-meta">
+                                  {a.global_percent != null && (
+                                    <span>{Math.round(a.global_percent)}% of players</span>
+                                  )}
+                                  <span className={a.unlocked ? 'ach-yes' : 'ach-no'}>
+                                    {a.unlocked ? `Unlocked ${formatDate(a.unlocked_at)}` : 'Locked'}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    </>
+                  )}
+
+                  {ach.supported && !ach.has_key && (
+                    <p className="note" style={{ marginTop: 14 }}>
+                      Using Steam's local cache. Add a Steam Web API key in Settings for online sync.{' '}
+                      <Link to="/settings">Open Settings</Link>
+                    </p>
+                  )}
+                </>
+              )}
             </div>
-            <div className="field">
-              <label>Last played</label>
-              <span>{formatDate(game.last_played)}</span>
-            </div>
-            <div className="field">
-              <label>App ID</label>
-              <span>
-                <code>{game.app_id}</code>
-              </span>
-            </div>
-            <div className="field">
-              <label>Install folder</label>
-              <span style={{ maxWidth: '60%', overflowWrap: 'anywhere', textAlign: 'right' }}>
-                {game.install_dir || 'Not reported by the source'}
-              </span>
-            </div>
-            <div className="field">
-              <label>Launch command</label>
-              <span style={{ maxWidth: '60%', overflowWrap: 'anywhere', textAlign: 'right' }}>
-                <code>{game.launch_cmd}</code>
-              </span>
-            </div>
-          </div>
-          <p className="note" style={{ marginTop: 12 }}>
-            HowLongToBeat, SteamDB stats and real achievements come in Phase 2. Proton, overlay and controller
-            profile come in Phase 3.
-          </p>
+          )}
         </div>
       </div>
     </div>
