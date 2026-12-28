@@ -15,11 +15,12 @@ export interface Game {
 }
 
 export interface Settings {
-  theme: 'mono' | 'light' | 'nord' | 'sepia';
+  theme: string;
   accent: string;
   blur: boolean;
   density: 'comfortable' | 'compact';
   onboarded: boolean;
+  language: string;
 }
 
 export interface RecapTop {
@@ -134,6 +135,8 @@ export interface DataStatus {
   has_steamgriddb_key: boolean;
   igdb_client_id: string;
   has_igdb_secret: boolean;
+  ra_username: string;
+  has_ra_key: boolean;
 }
 
 export interface KeysInput {
@@ -142,6 +145,8 @@ export interface KeysInput {
   steamgriddb_api_key?: string | null;
   igdb_client_id?: string | null;
   igdb_client_secret?: string | null;
+  ra_username?: string | null;
+  ra_api_key?: string | null;
 }
 
 export interface RefreshReport {
@@ -164,6 +169,11 @@ export interface GameProfile {
   controller_layout: string;
   controller_deadzone: number;
   controller_vibration: boolean;
+  controller_remap: string;
+  controller_device: string;
+  virtual_pad: boolean;
+  mod_dir: string;
+  proton_exe: string;
 }
 
 export interface OverlayConfig {
@@ -222,12 +232,56 @@ export interface CloudStatus {
   remotes: string[];
 }
 
+export interface PluginActionInfo {
+  label: string;
+  command: string;
+  show_in_menu: boolean;
+  before_launch: boolean;
+}
+
 export interface PluginInfo {
   name: string;
   version: string;
   description: string;
   enabled: boolean;
   env_count: number;
+  actions: PluginActionInfo[];
+}
+
+export interface ThemeInfo {
+  id: string;
+  name: string;
+  custom: boolean;
+}
+
+export interface ThemeVars {
+  bg: string;
+  bg_glow: string;
+  panel: string;
+  panel_strong: string;
+  line: string;
+  text: string;
+  muted: string;
+  accent_ink: string;
+}
+
+export interface ScreenshotInfo {
+  name: string;
+  created_at: number;
+  bytes: number;
+  data_url: string;
+}
+
+export interface ModInfo {
+  folder: string;
+  files: number;
+  bytes: number;
+  enabled: boolean;
+}
+
+export interface PlayerPoint {
+  at: number;
+  players: number;
 }
 
 export interface UpdateInfo {
@@ -241,6 +295,7 @@ export interface UpdateInfo {
 export interface LaunchPreview {
   command: string;
   env: string[];
+  actions: string[];
 }
 
 export interface ControllerDevice {

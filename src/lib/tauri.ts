@@ -13,13 +13,18 @@ import type {
   GameProfile,
   KeysInput,
   LaunchPreview,
+  ModInfo,
   OverlayConfig,
+  PlayerPoint,
   PluginInfo,
   ProtonStatus,
   ProtonTool,
   Recap,
   RefreshReport,
+  ScreenshotInfo,
   Settings,
+  ThemeInfo,
+  ThemeVars,
   UpdateInfo,
 } from '../types';
 
@@ -32,6 +37,7 @@ const defaultSettings: Settings = {
   blur: true,
   density: 'comfortable',
   onboarded: false,
+  language: 'en',
 };
 
 const emptyReport: RefreshReport = {
@@ -139,6 +145,8 @@ export async function getDataStatus(): Promise<DataStatus> {
       has_steamgriddb_key: false,
       igdb_client_id: '',
       has_igdb_secret: false,
+      ra_username: '',
+      has_ra_key: false,
     };
   }
   return invoke<DataStatus>('get_data_status');
@@ -170,7 +178,7 @@ export async function installProtonGe(): Promise<ProtonTool> {
 
 export async function getGameProfile(id: string): Promise<GameProfile> {
   if (!inTauri) {
-    return { game_id: id, proton_name: '', launch_options: '', gamemode: false, hdr: false, fps_limit: 0, save_paths: '', controller_layout: 'xbox', controller_deadzone: 15, controller_vibration: true };
+    return { game_id: id, proton_name: '', launch_options: '', gamemode: false, hdr: false, fps_limit: 0, save_paths: '', controller_layout: 'xbox', controller_deadzone: 15, controller_vibration: true, controller_remap: 'standard', controller_device: '', virtual_pad: false, mod_dir: '', proton_exe: '' };
   }
   return invoke<GameProfile>('get_game_profile', { id });
 }
@@ -258,7 +266,7 @@ export async function setGameCover(id: string, url: string | null, source: strin
 }
 
 export async function getLaunchPreview(id: string): Promise<LaunchPreview> {
-  if (!inTauri) return { command: '', env: [] };
+  if (!inTauri) return { command: '', env: [], actions: [] };
   return invoke<LaunchPreview>('get_launch_preview', { id });
 }
 
@@ -320,4 +328,106 @@ export async function cloudPull(remote: string, folder: string): Promise<string>
 export async function checkForUpdate(): Promise<UpdateInfo> {
   if (!inTauri) return { current: '0.1.0', latest: '0.1.0', url: '', available: false, notes: '' };
   return invoke<UpdateInfo>('check_for_update');
+}
+
+export async function installUpdate(): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('install_update');
+}
+
+export async function runPluginAction(plugin: string, index: number): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('run_plugin_action', { plugin, index });
+}
+
+export async function getVirtualPadStatus(): Promise<boolean> {
+  if (!inTauri) return false;
+  return invoke<boolean>('get_virtual_pad_status');
+}
+
+export async function startVirtualPad(id: string): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('start_virtual_pad', { id });
+}
+
+export async function stopVirtualPad(): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('stop_virtual_pad');
+}
+
+export async function listScreenshots(id: string): Promise<ScreenshotInfo[]> {
+  if (!inTauri) return [];
+  return invoke<ScreenshotInfo[]>('list_screenshots', { id });
+}
+
+export async function takeScreenshot(id: string): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('take_screenshot', { id });
+}
+
+export async function deleteScreenshot(id: string, name: string): Promise<void> {
+  if (!inTauri) return;
+  return invoke('delete_screenshot', { id, name });
+}
+
+export async function listMods(id: string): Promise<ModInfo[]> {
+  if (!inTauri) return [];
+  return invoke<ModInfo[]>('list_mods', { id });
+}
+
+export async function importMod(id: string, sourcePath: string): Promise<ModInfo> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<ModInfo>('import_mod', { id, sourcePath });
+}
+
+export async function setModEnabled(id: string, folder: string, enabled: boolean): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('set_mod_enabled', { id, folder, enabled });
+}
+
+export async function deleteMod(id: string, folder: string): Promise<void> {
+  if (!inTauri) return;
+  return invoke('delete_mod', { id, folder });
+}
+
+export async function exportCollectionJson(id: number): Promise<string> {
+  if (!inTauri) return '{"version":1,"name":"","game_ids":[]}';
+  return invoke<string>('export_collection_json', { id });
+}
+
+export async function importCollectionJson(json: string): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('import_collection_json', { json });
+}
+
+export async function listThemes(): Promise<ThemeInfo[]> {
+  if (!inTauri) {
+    return [
+      { id: 'mono', name: 'Mono', custom: false },
+      { id: 'light', name: 'Light', custom: false },
+      { id: 'nord', name: 'Nord', custom: false },
+      { id: 'sepia', name: 'Sepia', custom: false },
+    ];
+  }
+  return invoke<ThemeInfo[]>('list_themes');
+}
+
+export async function getCustomTheme(id: string): Promise<ThemeVars> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<ThemeVars>('get_custom_theme', { id });
+}
+
+export async function openThemesFolder(): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('open_themes_folder');
+}
+
+export async function getPlayerHistory(id: string): Promise<PlayerPoint[]> {
+  if (!inTauri) return [];
+  return invoke<PlayerPoint[]>('get_player_history', { id });
+}
+
+export async function testCloud(remote: string): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('test_cloud', { remote });
 }

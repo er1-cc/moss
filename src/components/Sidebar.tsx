@@ -1,18 +1,22 @@
 import { NavLink } from 'react-router-dom';
+import { useT } from '../lib/i18n';
 
 const links = [
-  ['/', 'Library'],
-  ['/recap', 'Recap'],
-  ['/achievements', 'Achievements'],
-  ['/proton', 'Proton'],
-  ['/controllers', 'Controllers'],
-  ['/overlay', 'Overlay'],
-  ['/performance', 'Performance'],
-  ['/cloud', 'Cloud sync'],
-  ['/settings', 'Settings'],
+  ['/', 'nav.library'],
+  ['/recap', 'nav.recap'],
+  ['/achievements', 'nav.achievements'],
+  ['/proton', 'nav.proton'],
+  ['/controllers', 'nav.controllers'],
+  ['/overlay', 'nav.overlay'],
+  ['/performance', 'nav.performance'],
+  ['/cloud', 'nav.cloud'],
+  ['/mods', 'nav.mods'],
+  ['/plugins', 'nav.plugins'],
+  ['/settings', 'nav.settings'],
 ] as const;
 
 export default function Sidebar() {
+  const t = useT();
   return (
     <aside className="sidebar">
       <div className="brand">moss</div>
@@ -23,7 +27,7 @@ export default function Sidebar() {
           end={to === '/'}
           className={({ isActive }) => 'navlink' + (isActive ? ' active' : '')}
         >
-          {label}
+          {t(label)}
         </NavLink>
       ))}
       <div className="side-foot">

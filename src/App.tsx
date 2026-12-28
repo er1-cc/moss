@@ -13,6 +13,8 @@ import Controllers from './screens/Controllers';
 import Overlay from './screens/Overlay';
 import Performance from './screens/Performance';
 import Cloud from './screens/Cloud';
+import Mods from './screens/Mods';
+import Plugins from './screens/Plugins';
 import { useSettings } from './stores/settings';
 
 export default function App() {
@@ -56,6 +58,8 @@ export default function App() {
             <Route path="/overlay" element={<Overlay />} />
             <Route path="/performance" element={<Performance />} />
             <Route path="/cloud" element={<Cloud />} />
+            <Route path="/mods" element={<Mods />} />
+            <Route path="/plugins" element={<Plugins />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
