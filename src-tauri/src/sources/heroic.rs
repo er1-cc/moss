@@ -1,7 +1,7 @@
 use crate::models::Game;
 use serde_json::Value;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 fn candidate_files() -> Vec<(PathBuf, &'static str)> {
     let home = match dirs::home_dir() {
@@ -11,14 +11,22 @@ fn candidate_files() -> Vec<(PathBuf, &'static str)> {
     let roots = [
         home.join(".config/heroic"),
         home.join(".var/app/com.heroicgameslauncher.hgl/config/heroic"),
+        home.join("snap/heroic-games-launcher/current/.config/heroic"),
     ];
     let mut out = Vec::new();
     for root in roots {
-        out.push((root.join("store/epic/installed.json"), "epic"));
-        out.push((root.join("epic_store/installed.json"), "epic"));
-        out.push((root.join("store/gog/installed.json"), "gog"));
+        // Epic (Legendary)
+        out.push((root.join("legendaryConfig/legendary/installed.json"), "legendary"));
+        out.push((root.join("store/epic/installed.json"), "legendary"));
+        out.push((root.join("epic_store/installed.json"), "legendary"));
+        // GOG
         out.push((root.join("gog_store/installed.json"), "gog"));
+        out.push((root.join("store/gog/installed.json"), "gog"));
+        // Amazon
+        out.push((root.join("nile_store/installed.json"), "nile"));
     }
+    // Standalone Legendary (Heroic reads the same folder)
+    out.push((home.join(".config/legendary/installed.json"), "legendary"));
     out.retain(|(p, _)| p.exists());
     out
 }
@@ -27,7 +35,46 @@ fn as_str(v: Option<&Value>) -> Option<String> {
     v.and_then(|x| x.as_str()).map(|s| s.to_string())
 }
 
-fn collect_from_obj(key_hint: &str, map: &serde_json::Map<String, Value>, store: &str, out: &mut Vec<Game>) {
+fn url_encode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{:02X}", b));
+        }
+    }
+    out
+}
+
+fn binary_in_path(name: &str) -> bool {
+    if let Ok(path) = std::env::var("PATH") {
+        for dir in path.split(':') {
+            let p = Path::new(dir).join(name);
+            if p.is_file() {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+fn launch_command(runner: &str, app_name: &str) -> String {
+    let url = format!("heroic://launch?appName={}&runner={}", url_encode(app_name), runner);
+    let flatpak_dir = dirs::home_dir()
+        .map(|h| h.join(".var/app/com.heroicgameslauncher.hgl").exists())
+        .unwrap_or(false);
+    if binary_in_path("heroic") {
+        format!("heroic --no-gui --no-sandbox '{}'", url)
+    } else if flatpak_dir || Path::new("/var/lib/flatpak/app/com.heroicgameslauncher.hgl").exists() {
+        format!("flatpak run com.heroicgameslauncher.hgl --no-gui --no-sandbox '{}'", url)
+    } else {
+        // Last resort: protocol handler registered by Heroic.
+        format!("xdg-open '{}'", url)
+    }
+}
+
+fn collect_from_obj(key_hint: &str, map: &serde_json::Map<String, Value>, runner: &str, out: &mut Vec<Game>) {
     let app_name = as_str(map.get("app_name"))
         .or_else(|| as_str(map.get("appName")))
         .or_else(|| as_str(map.get("id")))
@@ -42,12 +89,11 @@ fn collect_from_obj(key_hint: &str, map: &serde_json::Map<String, Value>, store:
         .or_else(|| as_str(map.get("installPath")))
         .or_else(|| as_str(map.get("folder_name")))
         .unwrap_or_default();
-    let safe_app = app_name.replace('\'', "");
-    let launch_cmd = format!("xdg-open 'heroic://launch/{}/{}'", store, safe_app);
-    out.push(Game::new(store, &app_name, &title, &install_dir, &launch_cmd, None));
+    let launch_cmd = launch_command(runner, &app_name);
+    out.push(Game::new("heroic", &app_name, &title, &install_dir, &launch_cmd, None));
 }
 
-fn walk(value: &Value, key_hint: &str, store: &str, out: &mut Vec<Game>) {
+fn walk(value: &Value, key_hint: &str, runner: &str, out: &mut Vec<Game>) {
     match value {
         Value::Object(map) => {
             let is_game = map.contains_key("app_name")
@@ -56,16 +102,16 @@ fn walk(value: &Value, key_hint: &str, store: &str, out: &mut Vec<Game>) {
                 || map.contains_key("install_path")
                 || map.contains_key("installPath");
             if is_game {
-                collect_from_obj(key_hint, map, store, out);
+                collect_from_obj(key_hint, map, runner, out);
             } else {
                 for (k, v) in map {
-                    walk(v, k, store, out);
+                    walk(v, k, runner, out);
                 }
             }
         }
         Value::Array(items) => {
             for v in items {
-                walk(v, key_hint, store, out);
+                walk(v, key_hint, runner, out);
             }
         }
         _ => {}
@@ -74,7 +120,7 @@ fn walk(value: &Value, key_hint: &str, store: &str, out: &mut Vec<Game>) {
 
 pub fn detect() -> Vec<Game> {
     let mut out = Vec::new();
-    for (file, store) in candidate_files() {
+    for (file, runner) in candidate_files() {
         let raw = match fs::read_to_string(&file) {
             Ok(r) => r,
             Err(_) => continue,
@@ -86,10 +132,10 @@ pub fn detect() -> Vec<Game> {
         match &json {
             Value::Object(map) => {
                 for (k, v) in map {
-                    walk(v, k, store, &mut out);
+                    walk(v, k, runner, &mut out);
                 }
             }
-            other => walk(other, "", store, &mut out),
+            other => walk(other, "", runner, &mut out),
         }
     }
     out
