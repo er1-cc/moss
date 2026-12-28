@@ -38,6 +38,7 @@ export default function Library() {
   const [filter, setFilter] = useState<FilterKey>('all');
   const [sort, setSort] = useState<SortKey>('name');
   const [msg, setMsg] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -46,6 +47,24 @@ export default function Library() {
       void refreshData(false);
     })();
   }, [refresh, refreshData]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenu(null);
+    };
+    window.addEventListener('click', close);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('click', close);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [menu]);
 
   const hiddenCount = games.filter((g) => g.hidden).length;
   const visibleCount = games.length - hiddenCount;
@@ -167,6 +186,11 @@ export default function Library() {
                 tabIndex={0}
                 onClick={() => navigate(`/game/${encodeURIComponent(g.id)}`)}
                 onKeyDown={(e) => e.key === 'Enter' && navigate(`/game/${encodeURIComponent(g.id)}`)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setMenu({ x: e.clientX, y: e.clientY, id: g.id });
+                }}
               >
                 <div className="cover">
                   <span className="fallback">{initials(g.name)}</span>
@@ -222,21 +246,68 @@ export default function Library() {
                   >
                     Play
                   </button>
-                  <button
-                    className="mini"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void onHide(g);
-                    }}
-                  >
-                    {g.hidden ? 'Unhide' : 'Hide'}
-                  </button>
                 </div>
               </div>
             );
           })}
         </div>
       )}
+
+      {menu && (() => {
+        const g = games.find((x) => x.id === menu.id);
+        if (!g) return null;
+        const left = Math.max(8, Math.min(menu.x, window.innerWidth - 210));
+        const top = Math.max(8, Math.min(menu.y, window.innerHeight - 240));
+        const run = (fn: () => unknown) => () => {
+          setMenu(null);
+          void fn();
+        };
+        return (
+          <div
+            className="ctx-menu"
+            role="menu"
+            style={{ left, top }}
+            onClick={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            <div className="ctx-title" title={g.name}>
+              {g.name}
+            </div>
+            <button className="ctx-item" role="menuitem" onClick={run(() => onPlay(g))}>
+              Play
+            </button>
+            <button
+              className="ctx-item"
+              role="menuitem"
+              onClick={run(() => toggleFavourite(g.id, !g.favourite))}
+            >
+              {g.favourite ? 'Remove from favourites' : 'Add to favourites'}
+            </button>
+            <button
+              className="ctx-item"
+              role="menuitem"
+              onClick={run(() => onHide(g))}
+            >
+              {g.hidden ? 'Unhide' : 'Hide'}
+            </button>
+            <button
+              className="ctx-item"
+              role="menuitem"
+              onClick={run(() => refreshData(false))}
+            >
+              Refresh data
+            </button>
+            <div className="ctx-sep" />
+            <button
+              className="ctx-item"
+              role="menuitem"
+              onClick={run(() => navigate(`/game/${encodeURIComponent(g.id)}`))}
+            >
+              Open details
+            </button>
+          </div>
+        );
+      })()}
     </div>
   );
 }
