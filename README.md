@@ -11,17 +11,17 @@ Moss finds your games for you, tells you how long they take, and lets you play t
 ## Decided
 
 - **App:** Tauri 2 (Rust + web UI) - small, fast, native blur, tray, updater
-- **UI:** TypeScript + React. I chose React over Svelte: React has more ready-made helpers and is easier to hire for. Svelte writes less code and makes smaller apps, but has fewer helpers.
+- **UI:** TypeScript + React (locked)
 - **Launchers:** Steam, Lutris, Heroic (Epic / GOG). Other sources later.
 - **License:** MIT
-- **Cloud sync:** No Moss account and no Moss cloud server. Saves and library sync to your own cloud with rclone, or export/import as JSON. I chose this so you keep your data and Moss costs nothing to run.
+- **Cloud sync (locked):** No Moss account and no Moss cloud server. Saves and library sync to your own cloud with rclone, or export/import as JSON. You keep your data. Moss costs nothing to run.
 
 ## Core features
 
 - Auto game detection - Steam, Lutris, Heroic, .desktop files, custom folders. No manual adding.
 - HowLongToBeat - Main Story / Main + Extra / Completionist time on each card
 - SteamDB - achievements, peak players, price history, tags (cached locally)
-- **Achievement unlocking** - Moss shows achievements for every game. Steam achievements unlock in Steam and Moss shows them. Non-Steam games (Lutris, Heroic, emulators) get Moss achievements. Moss unlocks them in the app when you do the task in-game. You can also unlock or re-lock a Moss achievement manually for testing.
+- **Achievements (real data only)** - Moss never invents achievements. Steam games: Moss reads real achievement data from Steam (Steam Web API) and adds icons, text and unlock rates from SteamDB. Unlocking happens in Steam when you play. Moss shows your real unlocks. Non-Steam games: Moss shows achievements only if a real source has them (Epic/GOG via Heroic, RetroAchievements for emulators). If no real source exists, Moss shows no achievements for that game. Moss caches real data locally. No dummy or made-up achievements.
 - Custom overlay - FPS, frame time, CPU/GPU, temps, clock - move, resize, toggle (MangoHud-style)
 - Frosted-glass UI - blur, transparency, accent color, themes
 - Auto update - background updates + GitHub Releases
@@ -40,14 +40,14 @@ Moss finds your games for you, tells you how long they take, and lets you play t
 |---|---|
 | 0 - Design | This page. Tech and features are now decided. |
 | 1 - MVP | Detect Steam + Lutris + Heroic games, launch, library grid, frosted UI, cover art |
-| 2 - Data | HowLongToBeat, SteamDB, SteamGridDB, search, play time, collections, achievements view and unlocking |
-| 3 - Power | Proton/Wine manager, controller emulator, overlay, performance profiles, AppImage/.deb/Flatpak, auto update, save backups |
-| 4 - Polish | Themes, plugins, emulator support, cloud saves, translations |
+| 2 - Data | HowLongToBeat, SteamDB, SteamGridDB, search, play time, collections, real achievements |
+| 3 - Power | Proton/Wine manager, controller emulator, overlay, performance profiles, AppImage/.deb/Flatpak, auto update, save backups, cloud sync |
+| 4 - Polish | Themes, plugins, emulator support, translations |
 
 ## Tech (locked)
 
 - App: Tauri 2 (Rust + web UI)
-- UI: TypeScript + React (locked)
+- UI: TypeScript + React
 - Data: SQLite locally, cached API results, keys in system keyring
 - Distribute: GitHub Releases (.AppImage, .deb, Flatpak to Flathub)
 
