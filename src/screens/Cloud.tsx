@@ -12,6 +12,7 @@ import {
   listBackups,
   restoreBackup,
   saveGameProfile,
+  testCloud,
 } from '../lib/tauri';
 import type { BackupInfo, CloudStatus, GameProfile } from '../types';
 
@@ -124,6 +125,18 @@ export default function Cloud() {
       if (kind === 'pull' && res.includes('imported')) {
         window.setTimeout(() => window.location.reload(), 900);
       }
+    } catch (e) {
+      setError(String(e));
+    }
+    setBusy(null);
+  }
+
+  async function onTestCloud() {
+    setError(null);
+    setMsg(null);
+    setBusy('test');
+    try {
+      setMsg(await testCloud(remote));
     } catch (e) {
       setError(String(e));
     }
@@ -285,6 +298,9 @@ export default function Cloud() {
               <button className="btn" disabled={busy !== null || !remote} onClick={() => void onCloud('pull')}>
                 {busy === 'pull' ? 'Downloading...' : 'Download library and saves'}
               </button>
+              <button className="btn" disabled={busy !== null || !remote} onClick={() => void onTestCloud()}>
+                {busy === 'test' ? 'Testing...' : 'Test connection'}
+              </button>
             </div>
             <p className="note" style={{ marginBottom: 0 }}>
               Upload sends the library JSON and save backups to your remote. Download brings them back and
@@ -292,6 +308,56 @@ export default function Cloud() {
             </p>
           </>
         )}
+        <div className="row" style={{ marginTop: 12 }}>
+          <button
+            className="btn small"
+            onClick={() => {
+              getCloudStatus()
+                .then((s) => {
+                  setCloud(s);
+                  if (!remote && s.remotes.length > 0) setRemote(s.remotes[0]);
+                })
+                .catch((e) => setError(String(e)));
+            }}
+          >
+            Check rclone again
+          </button>
+        </div>
+      </div>
+
+      <div className="panel pad" style={{ marginTop: 16 }}>
+        <h2>Set up rclone (step by step)</h2>
+        <ol className="guide">
+          <li>
+            Install rclone. On Debian or Ubuntu: <code>sudo apt install rclone</code>. On Fedora:{' '}
+            <code>sudo dnf install rclone</code>.
+          </li>
+          <li>
+            Open a terminal and run <code>rclone config</code>.
+          </li>
+          <li>
+            Type <code>n</code> for a new remote. Give it a name, for example <code>mydrive</code>.
+          </li>
+          <li>
+            Pick your storage provider from the list (for example Google Drive, OneDrive, Dropbox, SFTP or
+            WebDAV). Follow the questions on screen. Most providers open a browser to sign in.
+          </li>
+          <li>
+            When rclone asks to confirm, type <code>y</code>. Then type <code>q</code> to quit.
+          </li>
+          <li>
+            Check it works in a terminal: <code>rclone lsd mydrive:</code>. Then come back to Moss and
+            press <code>Check rclone again</code>.
+          </li>
+          <li>
+            Pick the remote in the list above. Press <code>Test connection</code> to check it from Moss.
+          </li>
+        </ol>
+        <p className="note" style={{ marginBottom: 0 }}>
+          rclone keeps your cloud login in its own config file. Moss only calls the rclone program. Moss
+          has no account and no server, and your cloud password is never saved in Moss. If you use a
+          remote that needs a password or key, set it in rclone.
+        </p>
       </div>
     </div>
   );

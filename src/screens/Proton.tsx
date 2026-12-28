@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import GameSelect from '../components/GameSelect';
+import { useLibrary } from '../stores/library';
 import {
   getGameProfile,
   getProtonStatus,
@@ -18,6 +19,8 @@ function Badge({ on, label }: { on: boolean; label: string }) {
 export default function Proton() {
   const [status, setStatus] = useState<ProtonStatus | null>(null);
   const [gameId, setGameId] = useState('');
+  const games = useLibrary((s) => s.games);
+  const game = games.find((g) => g.id === gameId);
   const [profile, setProfile] = useState<GameProfile | null>(null);
   const [dllPath, setDllPath] = useState('');
   const [busy, setBusy] = useState(false);
@@ -158,7 +161,10 @@ export default function Proton() {
             <div className="field">
               <div>
                 <label>Proton version</label>
-                <div className="hint">Used for the prefix and its tools. Steam games still launch with Steam's own Proton setting.</div>
+                <div className="hint">
+                  Used for the prefix, its tools, and to launch non-Steam games. Steam games still launch
+                  with Steam's own Proton setting.
+                </div>
               </div>
               <select
                 className="inp"
@@ -173,6 +179,24 @@ export default function Proton() {
                 ))}
               </select>
             </div>
+            {game && game.store !== 'steam' && (
+              <div className="field">
+                <div>
+                  <label>Game .exe file (non-Steam)</label>
+                  <div className="hint">
+                    Full path to the Windows .exe. Leave empty to find the first .exe in the game install
+                    folder. Moss runs it with the selected Proton version and a Moss prefix.
+                  </div>
+                </div>
+                <input
+                  className="inp"
+                  value={profile.proton_exe}
+                  placeholder={game.install_dir ? `${game.install_dir}/game.exe` : '/home/you/Games/Game/game.exe'}
+                  onChange={(e) => setProfile({ ...profile, proton_exe: e.target.value })}
+                  aria-label="Game exe for Proton"
+                />
+              </div>
+            )}
             <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
               <button className="btn primary" onClick={() => void onSave()}>
                 Save profile
