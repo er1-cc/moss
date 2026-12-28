@@ -4,8 +4,13 @@ import { useLibrary } from '../stores/library';
 import { formatDate, formatDuration } from '../lib/format';
 import type { Game, Store } from '../types';
 
-const filters: Array<{ key: 'all' | Store; label: string }> = [
+type FilterKey = 'all' | 'favourites' | 'hidden' | Store;
+type SortKey = 'name' | 'playtime' | 'lastplayed' | 'store';
+
+const filters: Array<{ key: FilterKey; label: string }> = [
   { key: 'all', label: 'All' },
+  { key: 'favourites', label: 'Favourites' },
+  { key: 'hidden', label: 'Hidden' },
   { key: 'steam', label: 'Steam' },
   { key: 'lutris', label: 'Lutris' },
   { key: 'heroic', label: 'Heroic' },
@@ -25,7 +30,10 @@ export default function Library() {
   const refresh = useLibrary((s) => s.refresh);
   const scan = useLibrary((s) => s.scan);
   const play = useLibrary((s) => s.play);
-  const [filter, setFilter] = useState<'all' | Store>('all');
+  const toggleHidden = useLibrary((s) => s.toggleHidden);
+  const toggleFavourite = useLibrary((s) => s.toggleFavourite);
+  const [filter, setFilter] = useState<FilterKey>('all');
+  const [sort, setSort] = useState<SortKey>('name');
   const [msg, setMsg] = useState<string | null>(null);
   const navigate = useNavigate();
 
@@ -33,9 +41,24 @@ export default function Library() {
     void refresh();
   }, [refresh]);
 
-  const list = games.filter(
-    (g) => (filter === 'all' || g.store === filter) && g.name.toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  const hiddenCount = games.filter((g) => g.hidden).length;
+  const visibleCount = games.length - hiddenCount;
+
+  const list = games
+    .filter((g) => {
+      const q = g.name.toLowerCase().includes(query.trim().toLowerCase());
+      if (!q) return false;
+      if (filter === 'hidden') return g.hidden;
+      if (g.hidden) return false;
+      if (filter === 'favourites') return g.favourite;
+      return filter === 'all' || g.store === filter;
+    })
+    .sort((a, b) => {
+      if (sort === 'playtime') return b.play_seconds - a.play_seconds || a.name.localeCompare(b.name);
+      if (sort === 'lastplayed') return (b.last_played ?? 0) - (a.last_played ?? 0) || a.name.localeCompare(b.name);
+      if (sort === 'store') return a.store.localeCompare(b.store) || a.name.localeCompare(b.name);
+      return a.name.localeCompare(b.name);
+    });
 
   async function onPlay(g: Game) {
     setMsg(null);
@@ -54,18 +77,31 @@ export default function Library() {
         <div>
           <h1>Library</h1>
           <p className="sub">
-            {games.length} {games.length === 1 ? 'game' : 'games'} from Steam, Lutris, Heroic and desktop entries
+            {visibleCount} {visibleCount === 1 ? 'game' : 'games'} from Steam, Lutris, Heroic and desktop entries
+            {hiddenCount > 0 && ` - ${hiddenCount} hidden`}
           </p>
         </div>
-        <button className="btn" disabled={scanning} onClick={() => void scan()}>
-          {scanning ? 'Scanning...' : 'Rescan'}
-        </button>
+        <div className="row">
+          <select className="sortsel" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sort games">
+            <option value="name">Sort: Name</option>
+            <option value="playtime">Sort: Play time</option>
+            <option value="lastplayed">Sort: Last played</option>
+            <option value="store">Sort: Store</option>
+          </select>
+          <button className="btn" disabled={scanning} onClick={() => void scan()}>
+            {scanning ? 'Scanning...' : 'Rescan'}
+          </button>
+        </div>
       </div>
 
       <div className="chips">
         {filters.map((f) => (
-          <button key={f.key} className={'chip' + (filter === f.key ? ' on' : '')} onClick={() => setFilter(f.key)}>
-            {f.label}
+          <button
+            key={f.key}
+            className={'chip' + (filter === f.key ? ' on' : '')}
+            onClick={() => setFilter(f.key)}
+          >
+            {f.key === 'hidden' ? `Hidden${hiddenCount > 0 ? ` (${hiddenCount})` : ''}` : f.label}
           </button>
         ))}
       </div>
@@ -77,13 +113,21 @@ export default function Library() {
         <div className="panel pad note">Loading games...</div>
       ) : list.length === 0 ? (
         <div className="panel pad">
-          <h2>No games found</h2>
+          <h2>
+            {filter === 'hidden' ? 'No hidden games' : filter === 'favourites' ? 'No favourites yet' : 'No games found'}
+          </h2>
           <p className="note" style={{ marginTop: 0 }}>
-            Install games in Steam, Lutris or Heroic, then run a scan. Moss reads only installed games.
+            {filter === 'hidden'
+              ? 'Games you hide are kept here. Press Unhide to put a game back in the library.'
+              : filter === 'favourites'
+                ? 'Press the star on a game card to add it to Favourites.'
+                : 'Install games in Steam, Lutris or Heroic, then run a scan. Moss reads only installed games.'}
           </p>
-          <button className="btn primary" disabled={scanning} onClick={() => void scan()}>
-            {scanning ? 'Scanning...' : 'Scan now'}
-          </button>
+          {filter !== 'hidden' && filter !== 'favourites' && (
+            <button className="btn primary" disabled={scanning} onClick={() => void scan()}>
+              {scanning ? 'Scanning...' : 'Scan now'}
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid">
@@ -99,20 +143,61 @@ export default function Library() {
               <div className="cover">
                 <span className="fallback">{initials(g.name)}</span>
                 {g.cover_url && (
-                  <img src={g.cover_url} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                  <img
+                    src={g.cover_url}
+                    alt=""
+                    loading="lazy"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
                 )}
                 <span className="store">{g.store}</span>
+                <button
+                  className={'star' + (g.favourite ? ' on' : '')}
+                  title={g.favourite ? 'Remove from favourites' : 'Add to favourites'}
+                  aria-label={g.favourite ? 'Remove from favourites' : 'Add to favourites'}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void toggleFavourite(g.id, !g.favourite);
+                  }}
+                >
+                  {g.favourite ? '\u2605' : '\u2606'}
+                </button>
               </div>
               <div className="info">
-                <span className="name" title={g.name}>{g.name}</span>
+                <span className="name" title={g.name}>
+                  {g.name}
+                </span>
                 <div className="meta">
                   <span>{formatDuration(g.play_seconds)}</span>
                   <span>{formatDate(g.last_played)}</span>
                 </div>
               </div>
-              <button className="play" onClick={(e) => { e.stopPropagation(); void onPlay(g); }}>
-                Play
-              </button>
+              <div className="card-actions">
+                <button
+                  className="play"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void onPlay(g);
+                  }}
+                >
+                  Play
+                </button>
+                <button
+                  className="mini"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (g.hidden) void toggleHidden(g.id, false);
+                    else {
+                      void toggleHidden(g.id, true);
+                      setMsg(`${g.name} is now hidden. Find it in the Hidden tab.`);
+                    }
+                  }}
+                >
+                  {g.hidden ? 'Unhide' : 'Hide'}
+                </button>
+              </div>
             </div>
           ))}
         </div>
