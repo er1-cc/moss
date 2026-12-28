@@ -1,5 +1,6 @@
 export function formatDuration(seconds: number): string {
-  if (!seconds || seconds < 60) return '0m';
+  if (!seconds || seconds <= 0) return '0m';
+  if (seconds < 60) return '<1m';
   const h = Math.floor(seconds / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   return h > 0 ? `${h}h ${m}m` : `${m}m`;
