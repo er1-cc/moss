@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useT } from '../lib/i18n';
 import { useLibrary } from '../stores/library';
 import {
   createCollection,
+  exportCollectionJson,
   getCollections,
   getGameTags,
+  importCollectionJson,
   saveGameTags,
   setCollectionGame,
 } from '../lib/tauri';
@@ -29,6 +32,7 @@ function initials(name: string) {
 }
 
 export default function Library() {
+  const t = useT();
   const games = useLibrary((s) => s.games);
   const meta = useLibrary((s) => s.meta);
   const loading = useLibrary((s) => s.loading);
@@ -54,6 +58,7 @@ export default function Library() {
   const [editCols, setEditCols] = useState<number[]>([]);
   const [newCol, setNewCol] = useState('');
   const [editError, setEditError] = useState<string | null>(null);
+  const collectionFileRef = useRef<HTMLInputElement | null>(null);
   const navigate = useNavigate();
 
   async function reloadTaxonomy() {
@@ -139,6 +144,36 @@ export default function Library() {
     }
   }
 
+  async function onExportCollection() {
+    if (!activeCollection) return;
+    setMsg(null);
+    try {
+      const json = await exportCollectionJson(activeCollection.id);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `moss-collection-${activeCollection.name.replace(/[^a-zA-Z0-9_-]+/g, '-').toLowerCase() || 'collection'}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setMsg(`Exported collection '${activeCollection.name}' (${activeCollection.game_ids.length} games).`);
+    } catch (e) {
+      setMsg(String(e));
+    }
+  }
+
+  async function onImportCollectionFile(file: File) {
+    setMsg(null);
+    try {
+      const text = await file.text();
+      const res = await importCollectionJson(text);
+      await reloadTaxonomy();
+      setMsg(res);
+    } catch (e) {
+      setMsg(String(e));
+    }
+  }
+
   async function onHide(g: Game) {
     if (g.hidden) {
       setMsg(null);
@@ -153,11 +188,11 @@ export default function Library() {
     <div>
       <div className="spread">
         <div>
-          <h1>Library</h1>
+          <h1>{t('lib.title')}</h1>
           <p className="sub">
             {visibleCount} {visibleCount === 1 ? 'game' : 'games'} from Steam, Lutris, Heroic and desktop entries
             {hiddenCount > 0 && ` - ${hiddenCount} hidden`}
-            {syncing && ' - updating data...'}
+            {syncing && ` - ${t('lib.updating')}`}
           </p>
         </div>
         <div className="row">
@@ -177,14 +212,36 @@ export default function Library() {
             </select>
           )}
           <select className="sortsel" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Sort games">
-            <option value="name">Sort: Name</option>
-            <option value="playtime">Sort: Play time</option>
-            <option value="lastplayed">Sort: Last played</option>
-            <option value="hltb">Sort: HLTB time</option>
-            <option value="store">Sort: Store</option>
+            <option value="name">{t('lib.sortName')}</option>
+            <option value="playtime">{t('lib.sortPlay')}</option>
+            <option value="lastplayed">{t('lib.sortLast')}</option>
+            <option value="hltb">{t('lib.sortHltb')}</option>
+            <option value="store">{t('lib.sortStore')}</option>
           </select>
+          <button
+            className="btn"
+            disabled={!activeCollection}
+            title={activeCollection ? 'Save this collection as a shareable JSON file' : 'Pick a collection in the list first'}
+            onClick={() => void onExportCollection()}
+          >
+            {t('lib.exportCollection')}
+          </button>
+          <button className="btn" onClick={() => collectionFileRef.current?.click()}>
+            {t('lib.importCollection')}
+          </button>
+          <input
+            ref={collectionFileRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void onImportCollectionFile(f);
+              e.target.value = '';
+            }}
+          />
           <button className="btn" disabled={scanning} onClick={() => void scan()}>
-            {scanning ? 'Scanning...' : 'Rescan'}
+            {scanning ? t('common.scanning') : t('common.rescan')}
           </button>
         </div>
       </div>
@@ -196,7 +253,7 @@ export default function Library() {
             className={'chip' + (filter === f.key ? ' on' : '')}
             onClick={() => setFilter(f.key)}
           >
-            {f.key === 'hidden' ? `Hidden${hiddenCount > 0 ? ` (${hiddenCount})` : ''}` : f.label}
+            {f.key === 'hidden' ? `${t('lib.hiddenTab')}${hiddenCount > 0 ? ` (${hiddenCount})` : ''}` : f.key === 'all' ? t('lib.all') : f.key === 'favourites' ? t('lib.favourites') : f.key === 'emulator' ? t('lib.emulators') : f.label}
           </button>
         ))}
       </div>
