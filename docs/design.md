@@ -15,7 +15,8 @@ Moss is one window with 3 fixed parts:
 +----------------------------------------------------------+
 |  Sidebar (220px)  |  Top bar (56px)                       |
 |  - Library        |  [ search games ]        [status]     |
-|  - Achievements   +---------------------------------------+
+|  - Recap          +---------------------------------------+
+|  - Achievements   |                                       |
 |  - Proton         |                                       |
 |  - Controllers    |   Main area (changes per screen)      |
 |  - Overlay        |                                       |
@@ -27,7 +28,7 @@ Moss is one window with 3 fixed parts:
 +----------------------------------------------------------+
 ```
 
-- Frosted glass: main window has blur + dark tint. Panels use backdrop-filter: blur(18px) and a 1px light border. Tauri window uses native blur (Mica / KWin blur) when the desktop supports it.
+- Frosted glass: main window has blur + dark tint. Panels use backdrop-filter: blur(18px) and a 1px light border. Tauri window uses native blur when the desktop supports it.
 - Accent color: one accent per theme, default moss green #8fd694. Settings change it.
 - Density: Comfortable (default) or Compact.
 - Nav: sidebar on desktop. On narrow windows, sidebar becomes a top tab bar.
@@ -42,20 +43,21 @@ Moss is one window with 3 fixed parts:
 ### S1 - First run (Onboarding)
 Shown once, full window, 3 steps.
 1. Welcome - short text, "Scan for games" button.
-2. Sources - list of found launchers (Steam, Lutris, Heroic) with a checkbox each. Moss shows where it found them (path). User picks which to import.
+2. Sources - list of found launchers (Steam, Lutris, Heroic) with a checkbox each. Moss shows where it found them (path).
 3. Appearance - light / dark, accent color, blur on/off. "Done" opens the Library.
 
 ### S2 - Library (home)
 - Top bar: search box, sort (Name, Play time, HLTB time, Store), filter chips (All, Steam, Lutris, Heroic, Favourites, Installed).
 - Grid: cover art cards, 3:4 ratio, rounded 14px. Hover lifts the card and shows a Play button and a more ( ... ) menu.
-- Card shows: cover art, name, store badge, play time, HLTB main story time (if known), achievement progress ring (x / y).
-- Sidebar bottom: disk free, scanner status ("Last scan 10:02"), version.
+- Card shows: cover art, name, store badge, play time (total hours from all sessions), HLTB main story time (if known), achievement progress ring (x / y).
+- Moss records every session: start time, end time, duration. One play_sessions row per launch. Play time is the sum of real sessions.
+- Sidebar bottom: disk free, scanner status, version.
 - Right-click menu: Play, Open store page, Show achievements, Proton version, Performance profile, Backup saves, Hide.
 - Empty state: "No games found. Add a folder or rescan." with a Rescan button.
 
 ### S3 - Game detail
 Opens on card click. Slides in from the right. Tabs:
-- Overview - big cover art, name, store, Play button, play time, last played, HLTB times (Main / Main + Extra / Completionist), SteamDB stats (peak players, review %), tags.
+- Overview - big cover art, name, store, Play button, play time, last played, HLTB times, SteamDB stats, tags.
 - Achievements - list of real achievements with icon, name, description, global unlock %, your unlock time. Progress bar at top. Filter: All / Unlocked / Locked.
 - Settings - per-game: Proton version, launch options, performance profile, controller profile, save folder, backup now.
 - Activity - play sessions, screenshots, notes.
@@ -74,24 +76,24 @@ Opens on card click. Slides in from the right. Tabs:
 
 ### S6 - Controllers
 - Profiles list: one per game plus "Default".
-- Editor: layout picture of a DualSense (DS4) and an Xbox controller. Click a button to remap. Dead-zone sliders (left / right stick), vibration toggle and strength, trigger range.
-- Virtual pad: choose DualSense (DS4) or Xbox 360 / Xbox One style. "Test" mode shows live input from the real pad.
+- Editor: layout picture of a DualSense (DS4) and an Xbox controller. Click a button to remap. Dead-zone sliders, vibration toggle and strength, trigger range.
+- Virtual pad: choose DualSense (DS4) or Xbox 360 / Xbox One style. Test mode shows live input.
 - Note: emulation uses a virtual controller device (uinput). Kernel support is checked on start.
 
 ### S7 - Overlay
-- Settings left: toggles for FPS, frame time, CPU use / temp, GPU use / temp, VRAM, clock, battery. Position (6 presets + free drag), scale, opacity, font, accent color, background on/off.
+- Settings left: toggles for FPS, frame time, CPU use / temp, GPU use / temp, VRAM, clock, battery. Position, scale, opacity, font, accent color, background on/off.
 - Preview right: live mock of the game with the overlay on top.
 - Presets: Default, Minimal, Bench. Save as custom.
 - Note: the overlay uses MangoHud when present. Moss writes a per-game MANGOHUD_CONFIG file.
 
 ### S8 - Performance
 - Profiles list (Default + per game).
-- Editor: MangoHud config, GameMode on/off, CPU governor (performance / powersave / schedutil), HDR hints, FPS cap.
+- Editor: MangoHud config, GameMode on/off, CPU governor, HDR hints, FPS cap.
 - Auto-apply on launch toggle.
 - Launch test: shows the final command line before you run a game.
 
 ### S9 - Cloud sync
-- Provider: rclone remote picker (from rclone config) + folder path.
+- Provider: rclone remote picker + folder path.
 - What to sync: library JSON, saves, settings, screenshots (checkboxes).
 - Buttons: Sync now, Restore, Export JSON, Import JSON.
 - Status: last sync time, file count, size. Conflict rule: newest wins, old file kept as .bak.
@@ -105,7 +107,17 @@ Opens on card click. Slides in from the right. Tabs:
 - Updates: auto update on/off, channel (stable), Check now, version.
 - About: license (MIT), credits, GitHub link.
 
-### S11 - Dialogs and toasts
+### S11 - Recap (month and year)
+- Nav item in the sidebar. Two tabs: Month and Year, with a picker for any past month or year.
+- Hero numbers: total hours played, games played, achievements unlocked, new games added. Each shows a compare to the same month (or year) before, for example "+12% vs last month".
+- Most played game: cover art + hours. Top 5 games by hours with small bars.
+- Achievements: unlocked count and a list of the latest unlocks with game and time.
+- Play-time chart: one bar per day (month view) or per month (year view).
+- New games: list of games added in that period. Or the game you finished most (100% achievements).
+- Empty state: "No sessions this month yet. Play a game to start your recap." Never shows fake numbers.
+- All numbers come from play_sessions and real achievement unlock times in SQLite. Works offline.
+
+### S12 - Dialogs and toasts
 - Launch dialog (short): game art, progress steps (Preparing Proton, Applying profile, Running), then window opens.
 - Toasts: bottom-right glass pill. Examples: "Game added", "Sync done", "DLC installed".
 - Update banner: top of window when a new version is ready. "Restart to update".
@@ -144,6 +156,7 @@ moss/
 │  ├─ screens/
 │  │  ├─ Onboarding.tsx            # S1
 │  │  ├─ Library.tsx               # S2
+│  │  ├─ Recap.tsx                 # S11
 │  │  ├─ GameDetail.tsx            # S3
 │  │  ├─ Achievements.tsx          # S4
 │  │  ├─ Proton.tsx                # S5
@@ -180,7 +193,7 @@ moss/
 │     │  └─ settings.rs
 │     ├─ db/
 │     │  ├─ mod.rs                 # SQLite (sqlx) connect
-│     │  └─ migrations/            # 0001_init.sql ...
+│     │  └─ migrations/            # 0001_init.sql (games, play_sessions, achievements, profiles, settings, cache)
 │     ├─ sources/                  # Game detection (Phase 1 logic goes here)
 │     │  ├─ mod.rs                 # Source trait: detect() -> Vec<Game>
 │     │  ├─ steam.rs               # Steam libraryfolders + appmanifest + loginusers
@@ -195,6 +208,7 @@ moss/
 │     │  ├─ overlay.rs             # MangoHud config writer
 │     │  ├─ performance.rs         # GameMode, governor, FPS cap
 │     │  ├─ achievements.rs        # Steam Web API + SteamDB (real data only)
+│     │  ├─ recap.rs               # Month / year recap from play_sessions + unlocks
 │     │  ├─ hltb.rs                # HowLongToBeat lookup + cache
 │     │  ├─ steamdb.rs             # SteamDB page reader + cache
 │     │  ├─ artwork.rs             # SteamGridDB + IGDB + local cache
@@ -205,6 +219,7 @@ moss/
 │        ├─ mod.rs
 │        ├─ library.rs             # scan_sources, list_games, rescan
 │        ├─ launch.rs              # launch_game, stop_game, play_time
+│        ├─ recap.rs               # get_recap(period), get_play_time(game_id)
 │        ├─ achievements.rs        # list_achievements, sync_achievements
 │        ├─ proton.rs              # list_runners, install_runner, set_default
 │        ├─ controller.rs          # list_profiles, save_profile, test_pad
@@ -232,12 +247,13 @@ moss/
 ## 4. Phase 1 build order (after this design is approved)
 
 1. Tauri 2 + React + Vite scaffold, window with blur, theme CSS.
-2. Sidebar + router + empty screens for S1-S10.
-3. SQLite schema: games, achievements, profiles, settings, cache.
+2. Sidebar + router + empty screens for S1-S12.
+3. SQLite schema: games, play_sessions, achievements, profiles, settings, cache.
 4. sources/trait + desktop.rs first (simplest real source), then steam.rs, lutris.rs, heroic.rs.
 5. Library grid with real detected games + cover art cache.
-6. Launch via launcher.rs (no Proton yet), play-time timer.
-7. Onboarding + Settings + Rescan.
+6. Launch via launcher.rs (no Proton yet), play-time timer (sessions saved to play_sessions).
+7. Recap screen from sessions (month / year).
+8. Onboarding + Settings + Rescan.
 
 ---
 
