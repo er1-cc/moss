@@ -1,8 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useSettings } from '../stores/settings';
 import { useLibrary } from '../stores/library';
-import { clearDataKeys, getDataStatus, saveDataKeys } from '../lib/tauri';
-import type { DataStatus } from '../types';
+import {
+  checkForUpdate,
+  clearDataKeys,
+  getDataStatus,
+  listPlugins,
+  openPluginsFolder,
+  saveDataKeys,
+  setPluginEnabled,
+} from '../lib/tauri';
+import type { DataStatus, PluginInfo, UpdateInfo } from '../types';
 
 const presets = ['#ffffff', '#9aa0a6', '#ff5c5c', '#ff9f43', '#ffd84d', '#58d68d', '#4da3ff', '#a78bfa', '#f472b6'];
 
@@ -24,9 +32,17 @@ export default function Settings() {
   const [igdbSecret, setIgdbSecret] = useState('');
   const [keyMsg, setKeyMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [plugins, setPlugins] = useState<PluginInfo[]>([]);
+  const [pluginMsg, setPluginMsg] = useState<string | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [updateMsg, setUpdateMsg] = useState<string | null>(null);
+  const [updateBusy, setUpdateBusy] = useState(false);
 
   useEffect(() => {
     let live = true;
+    listPlugins()
+      .then((p) => live && setPlugins(p))
+      .catch(() => undefined);
     getDataStatus()
       .then((s) => {
         if (!live) return;
@@ -110,6 +126,18 @@ export default function Settings() {
               onClick={() => void update({ theme: 'light' })}
             >
               Light
+            </button>
+            <button
+              className={'chip' + (settings.theme === 'nord' ? ' on' : '')}
+              onClick={() => void update({ theme: 'nord' })}
+            >
+              Nord
+            </button>
+            <button
+              className={'chip' + (settings.theme === 'sepia' ? ' on' : '')}
+              onClick={() => void update({ theme: 'sepia' })}
+            >
+              Sepia
             </button>
           </div>
         </div>
@@ -326,12 +354,96 @@ export default function Settings() {
         )}
       </div>
 
+      <div className="panel pad" style={{ marginBottom: 16 }}>
+        <div className="spread">
+          <h2 style={{ margin: 0 }}>Plugins</h2>
+          <button
+            className="btn small"
+            onClick={() => {
+              void openPluginsFolder()
+                .then((p) => setPluginMsg(`Plugins folder: ${p}`))
+                .catch((e) => setPluginMsg(String(e)));
+            }}
+          >
+            Open plugins folder
+          </button>
+        </div>
+        <p className="note" style={{ marginTop: 8 }}>
+          A plugin is a folder in the Moss data folder under plugins/ with a plugin.json file. Example:{' '}
+          <code>{'{"name":"My plugin","version":"1.0","description":"Adds settings","env":{"MY_VAR":"1"}}'}</code>.
+          Enabled plugins add their environment variables when Moss launches a game.
+        </p>
+        {plugins.length === 0 ? (
+          <p className="note" style={{ marginBottom: 0 }}>No plugins installed.</p>
+        ) : (
+          <div className="list">
+            {plugins.map((p) => (
+              <div className="item" key={p.name}>
+                <div>
+                  <b>{p.name}</b> {p.version && <small>v{p.version}</small>}
+                  <br />
+                  <small>{p.description || 'No description'} - {p.env_count} env values</small>
+                </div>
+                <label className="row" style={{ fontSize: 12 }}>
+                  <input
+                    type="checkbox"
+                    checked={p.enabled}
+                    onChange={(e) => {
+                      const enabled = e.target.checked;
+                      void setPluginEnabled(p.name, enabled)
+                        .then(() => listPlugins())
+                        .then(setPlugins)
+                        .catch((err) => setPluginMsg(String(err)));
+                    }}
+                  />
+                  Enabled
+                </label>
+              </div>
+            ))}
+          </div>
+        )}
+        {pluginMsg && <p className="note" style={{ marginBottom: 0 }}>{pluginMsg}</p>}
+      </div>
+
+      <div className="panel pad" style={{ marginBottom: 16 }}>
+        <div className="spread">
+          <h2 style={{ margin: 0 }}>Updates</h2>
+          <button
+            className="btn"
+            disabled={updateBusy}
+            onClick={() => {
+              setUpdateBusy(true);
+              setUpdateMsg(null);
+              void checkForUpdate()
+                .then(setUpdateInfo)
+                .catch((e) => setUpdateMsg(String(e)))
+                .finally(() => setUpdateBusy(false));
+            }}
+          >
+            {updateBusy ? 'Checking...' : 'Check for updates'}
+          </button>
+        </div>
+        {updateMsg && <p className="error">{updateMsg}</p>}
+        {updateInfo && (
+          <p className="note" style={{ marginBottom: 0 }}>
+            Current version: {updateInfo.current}. Latest GitHub release: {updateInfo.latest || 'none'}.
+            {updateInfo.available ? ' A new version is available. ' : ' Moss is up to date. '}
+            {updateInfo.url && (
+              <a href={updateInfo.url} target="_blank" rel="noreferrer">
+                {updateInfo.url}
+              </a>
+            )}
+            {updateInfo.available && ' Download the new release from GitHub Releases. Automatic install is not enabled yet.'}
+          </p>
+        )}
+      </div>
+
       <div className="panel pad">
         <h2>About</h2>
         <p className="note" style={{ margin: 0 }}>
-          Moss v0.1.0 - MIT License - Tauri 2 + React. Phase 2 data is in: HowLongToBeat times, Steam chart
-          stats, real Steam achievements and cover art from SteamGridDB / IGDB. Phase 3 (Proton, controller,
-          overlay and cloud sync) is next.
+          Moss v0.1.0 - MIT License - Tauri 2 + React. Phases 1 to 4 are in: library, real game data,
+          Proton tools, overlay, performance profiles, save backups, cloud sync with rclone, emulator ROMs,
+          themes and plugins. No fake data. No Moss account or server.
         </p>
       </div>
     </div>

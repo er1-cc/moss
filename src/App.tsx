@@ -7,8 +7,12 @@ import GameDetail from './screens/GameDetail';
 import Recap from './screens/Recap';
 import Settings from './screens/Settings';
 import Onboarding from './screens/Onboarding';
-import Placeholder from './screens/Placeholder';
 import Achievements from './screens/Achievements';
+import Proton from './screens/Proton';
+import Controllers from './screens/Controllers';
+import Overlay from './screens/Overlay';
+import Performance from './screens/Performance';
+import Cloud from './screens/Cloud';
 import { useSettings } from './stores/settings';
 
 export default function App() {
@@ -47,76 +51,11 @@ export default function App() {
             <Route path="/game/:id" element={<GameDetail />} />
             <Route path="/recap" element={<Recap />} />
             <Route path="/achievements" element={<Achievements />} />
-            <Route
-              path="/proton"
-              element={
-                <Placeholder
-                  title="Proton / Wine"
-                  phase="Phase 3"
-                  points={[
-                    'Install Proton-GE and UMU with a progress bar',
-                    'Default runner and per-game Proton version',
-                    'Prefix tools: open folder, install DLL, winecfg, delete prefix',
-                  ]}
-                />
-              }
-            />
-            <Route
-              path="/controllers"
-              element={
-                <Placeholder
-                  title="Controllers"
-                  phase="Phase 3"
-                  points={[
-                    'DualSense (DS4) style and Xbox style virtual pads (uinput)',
-                    'Remap buttons, dead-zone sliders, vibration strength',
-                    'One profile per game plus a default profile',
-                  ]}
-                />
-              }
-            />
-            <Route
-              path="/overlay"
-              element={
-                <Placeholder
-                  title="Overlay"
-                  phase="Phase 3"
-                  points={[
-                    'Toggles: FPS, frame time, CPU / GPU, temps, VRAM, clock, battery',
-                    'Position, scale, opacity, font and accent colour',
-                    'Writes a per-game MangoHud config',
-                  ]}
-                />
-              }
-            />
-            <Route
-              path="/performance"
-              element={
-                <Placeholder
-                  title="Performance"
-                  phase="Phase 3"
-                  points={[
-                    'MangoHud config, GameMode, CPU governor, HDR hints, FPS cap',
-                    'One profile per game, auto-applied on launch',
-                    'Shows the final command line before launch',
-                  ]}
-                />
-              }
-            />
-            <Route
-              path="/cloud"
-              element={
-                <Placeholder
-                  title="Cloud sync"
-                  phase="Phase 3"
-                  points={[
-                    'No Moss account and no Moss server',
-                    'Sync saves and library with rclone to your own cloud',
-                    'Export and import as JSON, restore in one click',
-                  ]}
-                />
-              }
-            />
+            <Route path="/proton" element={<Proton />} />
+            <Route path="/controllers" element={<Controllers />} />
+            <Route path="/overlay" element={<Overlay />} />
+            <Route path="/performance" element={<Performance />} />
+            <Route path="/cloud" element={<Cloud />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
