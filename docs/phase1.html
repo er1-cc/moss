@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Moss - Phase 1 Design</title>
+<link rel="stylesheet" href="style.css" />
+<style>
+.app{display:grid;grid-template-columns:200px 1fr;min-height:520px;border-radius:24px;overflow:hidden;border:1px solid var(--line);background:rgba(11,18,12,.55);backdrop-filter:blur(18px);margin-bottom:12px}
+.app .side{padding:18px 14px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.03)}
+.app .side b{font-size:15px;margin-bottom:12px}
+.app .side span{padding:9px 12px;border-radius:10px;font-size:13px;color:var(--muted)}
+.app .side span.on{background:rgba(143,214,148,.15);color:var(--text);border:1px solid rgba(143,214,148,.35)}
+.app .side small{margin-top:auto;color:var(--muted);font-size:11px;line-height:1.6}
+.main2{padding:18px}
+.topbar{display:flex;gap:10px;align-items:center;margin-bottom:16px}
+.topbar .search{flex:1;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--muted);font-size:13px}
+.pill{padding:6px 12px;border-radius:999px;border:1px solid var(--line);font-size:12px;color:var(--muted)}
+.pill.on{background:rgba(143,214,148,.15);border-color:rgba(143,214,148,.4);color:var(--text)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.gc{border-radius:14px;overflow:hidden;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:12px}
+.gc .art{height:120px;background:linear-gradient(160deg,#25452b,#0e1a10 60%,#1d3322);position:relative}
+.gc .art i{position:absolute;bottom:8px;left:8px;font-style:normal;color:var(--muted);font-size:10px}
+.gc .meta{padding:8px 10px}
+.gc .meta b{display:block;color:var(--text);font-size:12px}
+.gc .meta small{color:var(--muted);font-size:11px}
+.rows{display:grid;gap:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-size:13px}
+.row small{color:var(--muted)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ovl{position:relative;height:220px;border-radius:16px;background:linear-gradient(140deg,#1b3a22,#08110a);border:1px solid var(--line);overflow:hidden;display:flex;align-items:flex-end;justify-content:flex-end;padding:14px}
+.ovl .hud{background:rgba(0,0,0,.55);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-family:monospace;font-size:12px;line-height:1.7;color:var(--accent)}
+.ctrl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.small{font-size:12px;color:var(--muted)}
+h3.sh{font-size:18px;margin:26px 0 10px}
+@media(max-width:800px){.app{grid-template-columns:1fr}.app .side{display:none}.cards{grid-template-columns:repeat(2,1fr)}.cols,.ctrl{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+<header class="nav">
+  <a class="logo" href="index.html">moss</a>
+  <nav><a href="index.html">Home</a><a href="https://github.com/er1-cc/moss">GitHub</a></nav>
+</header>
+<main>
+<p class="eyebrow">PHASE 1 - DESIGN ONLY - NO GAME DETECTION CODE YET</p>
+<h1>App screens and layout</h1>
+<p class="lead">Tauri 2 (Rust) + React. Launchers: Steam, Lutris, Heroic. Frosted glass, one accent color, no fake data.</p>
+
+<h3 class="sh">S2 - Library (home)</h3>
+<div class="app">
+  <div class="side"><b>moss</b><span class="on">Library</span><span>Achievements</span><span>Proton</span><span>Controllers</span><span>Overlay</span><span>Performance</span><span>Cloud sync</span><span>Settings</span><small>Last scan 10:02<br/>v0.1.0 - MIT</small></div>
+  <div class="main2">
+    <div class="topbar"><div class="search">Search games... (Ctrl+K)</div><span class="pill on">All</span><span class="pill">Steam</span><span class="pill">Lutris</span><span class="pill">Heroic</span><span class="pill">Favourites</span></div>
+    <div class="cards">
+      <div class="gc"><div class="art"><i>Steam - 42h</i></div><div class="meta"><b>Cyberpunk 2077</b><small>Main story 25h</small></div></div>
+      <div class="gc"><div class="art"><i>Steam - 130h</i></div><div class="meta"><b>Baldur's Gate 3</b><small>Main story 73h</small></div></div>
+      <div class="gc"><div class="art"><i>Heroic - 88h</i></div><div class="meta"><b>Elden Ring</b><small>Main story 58h</small></div></div>
+      <div class="gc"><div class="art"><i>Lutris - 12h</i></div><div class="meta"><b>Hades II</b><small>Main story 30h</small></div></div>
+    </div>
+    <p class="small" style="margin-top:12px">Hover a card: Play button + menu. Click: game detail. Right-click: launch options.</p>
+  </div>
+</div>
+
+<h3 class="sh">S3 - Game detail (tabs)</h3>
+<div class="app">
+  <div class="side"><b>moss</b><span>Library</span><span class="on">Elden Ring</span><small>Back to library</small></div>
+  <div class="main2">
+    <div class="btnrow" style="margin:0 0 12px"><span class="pill on">Overview</span><span class="pill">Achievements</span><span class="pill">Settings</span><span class="pill">Activity</span></div>
+    <div class="cols">
+      <div class="rows">
+        <div class="row"><b>Elden Ring</b><small>Heroic - Epic</small></div>
+        <div class="row"><span>Play time</span><small>88h</small></div>
+        <div class="row"><span>HowLongToBeat</span><small>Main 58h / Extra 100h / 100% 133h</small></div>
+        <div class="row"><span>SteamDB</span><small>Peak 953k players - 92% positive</small></div>
+        <div class="row"><span>Proton</span><small>GE-Proton9-20</small></div>
+        <div class="row"><span>Achievements</span><small>21 / 42 unlocked</small></div>
+      </div>
+      <div class="rows">
+        <div class="row"><span>Play</span><small>Big primary button</small></div>
+        <div class="row"><span>Performance profile</span><small>Default</small></div>
+        <div class="row"><span>Controller profile</span><small>Xbox style</small></div>
+        <div class="row"><span>Tags</span><small>RPG, Open world</small></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h3 class="sh">S4 - Achievements (real data only)</h3>
+<div class="app">
+  <div class="side"><b>moss</b><span>Library</span><span class="on">Achievements</span><small>Total 64 / 180</small></div>
+  <div class="main2">
+    <div class="rows">
+      <div class="row"><span>Elden Ring</span><small>21 / 42 - 50%</small></div>
+      <div class="row"><span>Cyberpunk 2077</span><small>33 / 57 - 58%</small></div>
+      <div class="row"><span>Hades II</span><small>10 / 81 - 12%</small></div>
+    </div>
+    <p class="small" style="margin-top:10px">Rows show icon, name, description, global unlock % and your unlock time. Source: Steam Web API + SteamDB. No source = no achievements shown.</p>
+  </div>
+</div>
+
+<h3 class="sh">S5 - Proton / Wine</h3>
+<div class="app">
+  <div class="side"><b>moss</b><span>Library</span><span class="on">Proton</span><small>Default: GE-Proton9-20</small></div>
+  <div class="main2">
+    <div class="rows">
+      <div class="row"><span>GE-Proton9-20</span><small>Installed - 480 MB - Default</small></div>
+      <div class="row"><span>Proton Experimental</span><small>Installed - 460 MB</small></div>
+      <div class="row"><span>UMU-Launcher</span><small>Not installed - Install button</small></div>
+      <div class="row"><span>Wine 9.0</span><small>Installed - System</small></div>
+    </div>
+    <p class="small" style="margin-top:10px">Tools: open prefix, install DLL, winecfg, delete prefix. Per-game overrides table below.</p>
+  </div>
+</div>
+
+<h3 class="sh">S6 - Controllers (DS4 + Xbox)</h3>
+<div class="app">
+  <div class="side"><b>moss</b><span>Library</span><span class="on">Controllers</span><small>Default: DualSense style</small></div>
+  <div class="main2">
+    <div class="ctrl">
+      <div class="row"><span>DualSense (DS4) style</span><small>Virtual pad</small></div>
+      <div class="row"><span>Xbox style</span><small>Virtual pad</small></div>
+      <div class="row"><span>Dead-zone left / right</span><small>Sliders</small></div>
+      <div class="row"><span>Vibration</span><small>On - 70%</small></div>
+    </div>
+    <p class="small" style="margin-top:10px">Click a button on the layout to remap. One profile per game. Uses a virtual controller device (uinput).</p>
+  </div>
+</div>
+
+<h3 class="sh">S7 - Overlay preview</h3>
+<div class="ovl">
+  <div class="hud">FPS 144<br/>frametime 6.9 ms<br/>GPU 62 C - 71%<br/>CPU 54 C - 22%<br/>14:02</div>
+</div>
+<p class="small">Toggles: FPS, frame time, CPU / GPU, temps, VRAM, clock, battery. Position, scale, opacity, font, accent. Saves a per-game MangoHud config.</p>
+
+<h3 class="sh">S8 / S9 / S10 - Performance, Cloud sync, Settings</h3>
+<div class="cols">
+  <div class="app" style="grid-template-columns:1fr;min-height:0"><div class="main2"><b>S8 Performance</b>
+    <div class="rows" style="margin-top:10px">
+      <div class="row"><span>MangoHud config</span><small>Per game</small></div>
+      <div class="row"><span>GameMode</span><small>On</small></div>
+      <div class="row"><span>CPU governor</span><small>performance</small></div>
+      <div class="row"><span>HDR hints</span><small>Auto</small></div>
+      <div class="row"><span>FPS cap</span><small>144</small></div>
+    </div>
+  </div></div>
+  <div class="app" style="grid-template-columns:1fr;min-height:0"><div class="main2"><b>S9 Cloud sync</b>
+    <div class="rows" style="margin-top:10px">
+      <div class="row"><span>rclone remote</span><small>my-drive:moss</small></div>
+      <div class="row"><span>Sync saves + library</span><small>On</small></div>
+      <div class="row"><span>Last sync</span><small>10:00</small></div>
+      <div class="row"><span>Export / Import JSON</span><small>Buttons</small></div>
+    </div>
+    <p class="small" style="margin-top:8px">No Moss account. No Moss server.</p>
+  </div></div>
+</div>
+<div class="app" style="grid-template-columns:1fr;min-height:0"><div class="main2"><b>S10 Settings</b>
+  <div class="rows" style="margin-top:10px">
+    <div class="row"><span>General</span><small>Start on login, tray, language</small></div>
+    <div class="row"><span>Appearance</span><small>Theme, accent, blur, density</small></div>
+    <div class="row"><span>Library</span><small>Scan folders, launchers, rescan</small></div>
+    <div class="row"><span>Data and API</span><small>Keys in system keyring</small></div>
+    <div class="row"><span>Updates</span><small>Auto update, version, check now</small></div>
+  </div>
+</div></div>
+
+<h3 class="sh">Tauri 2 + React file structure</h3>
+<div class="panel" style="padding:20px;font-family:monospace;font-size:13px;line-height:1.7;white-space:pre;overflow:auto">moss/
+├─ package.json, vite.config.ts, tsconfig.json
+├─ src/                      React UI (TypeScript)
+│  ├─ App.tsx, routes.tsx, types.ts
+│  ├─ styles/ (theme.css, glass.css)
+│  ├─ components/ (Sidebar, GameCard, AchievementRow, ...)
+│  ├─ screens/ (Onboarding, Library, GameDetail, Achievements,
+│  │           Proton, Controllers, Overlay, Performance,
+│  │           CloudSync, Settings)
+│  ├─ stores/ (library, settings, ui)
+│  └─ lib/ (tauri.ts invoke wrappers, format.ts)
+├─ src-tauri/                Rust backend
+│  ├─ tauri.conf.json, capabilities/default.json
+│  └─ src/
+│     ├─ main.rs, lib.rs, state.rs, error.rs
+│     ├─ models/ (game, achievement, profile, settings)
+│     ├─ db/ (SQLite + migrations)
+│     ├─ sources/ (steam.rs, lutris.rs, heroic.rs, desktop.rs)
+│     ├─ services/ (launcher, proton, controller, overlay,
+│     │            performance, achievements, hltb, steamdb,
+│     │            artwork, cloud, saves, updater)
+│     └─ commands/ (thin #[tauri::command] wrappers for each screen)
+└─ .github/workflows/ (build.yml, pages.yml)</div>
+
+<div class="note panel"><b>Rules:</b> React never runs system commands; all work is in Rust. One source = one file. Real data only - show "No data" when a source has nothing. Cache in SQLite first. API keys in the system keyring. <b>Open points:</b> window 1280x800? dark theme default? system tray? Tell me and I update the design.</div>
+</main>
+<footer><span>moss - Phase 1 design</span><span>MIT License - <a href="https://github.com/er1-cc/moss">github.com/er1-cc/moss</a></span></footer>
+</body>
+</html>
