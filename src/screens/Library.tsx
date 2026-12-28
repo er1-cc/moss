@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLibrary } from '../stores/library';
-import { formatDate, formatDuration } from '../lib/format';
 import type { Game, Store } from '../types';
 
 type FilterKey = 'all' | 'favourites' | 'hidden' | Store;
@@ -174,16 +173,14 @@ export default function Library() {
       ) : (
         <div className="grid">
           {list.map((g) => {
-            const m = meta[g.id];
-            const hltbMain = m?.hltb?.main_seconds ?? 0;
-            const achTotal = m?.achievements_total ?? 0;
-            const achUnlocked = m?.achievements_unlocked ?? 0;
             return (
               <div
                 key={g.id}
                 className="card"
                 role="button"
                 tabIndex={0}
+                title={`${g.name} - click for details`}
+                aria-label={`${g.name} - open details`}
                 onClick={() => navigate(`/game/${encodeURIComponent(g.id)}`)}
                 onKeyDown={(e) => e.key === 'Enter' && navigate(`/game/${encodeURIComponent(g.id)}`)}
                 onContextMenu={(e) => {
@@ -216,25 +213,6 @@ export default function Library() {
                   >
                     {g.favourite ? '★' : '☆'}
                   </button>
-                </div>
-                <div className="info">
-                  <span className="name" title={g.name}>
-                    {g.name}
-                  </span>
-                  <div className="meta">
-                    <span>{formatDuration(g.play_seconds)}</span>
-                    <span>{formatDate(g.last_played)}</span>
-                  </div>
-                  {(hltbMain > 0 || achTotal > 0) && (
-                    <div className="meta extra">
-                      {hltbMain > 0 && <span title="HowLongToBeat main story">HLTB {formatDuration(hltbMain)}</span>}
-                      {achTotal > 0 && (
-                        <span title="Steam achievements">
-                          {achUnlocked}/{achTotal} ach
-                        </span>
-                      )}
-                    </div>
-                  )}
                 </div>
                 <div className="card-actions">
                   <button
