@@ -1,20 +1,25 @@
 import { useEffect, useState } from 'react';
 import { useSettings } from '../stores/settings';
 import { useLibrary } from '../stores/library';
+import { useT } from '../lib/i18n';
 import {
   checkForUpdate,
   clearDataKeys,
   getDataStatus,
+  installUpdate,
   listPlugins,
+  listThemes,
   openPluginsFolder,
+  openThemesFolder,
   saveDataKeys,
   setPluginEnabled,
 } from '../lib/tauri';
-import type { DataStatus, PluginInfo, UpdateInfo } from '../types';
+import type { DataStatus, PluginInfo, ThemeInfo, UpdateInfo } from '../types';
 
 const presets = ['#ffffff', '#9aa0a6', '#ff5c5c', '#ff9f43', '#ffd84d', '#58d68d', '#4da3ff', '#a78bfa', '#f472b6'];
 
 export default function Settings() {
+  const t = useT();
   const settings = useSettings((s) => s.settings);
   const update = useSettings((s) => s.update);
   const games = useLibrary((s) => s.games);
@@ -30,7 +35,16 @@ export default function Settings() {
   const [sgdbKey, setSgdbKey] = useState('');
   const [igdbId, setIgdbId] = useState('');
   const [igdbSecret, setIgdbSecret] = useState('');
+  const [raUser, setRaUser] = useState('');
+  const [raKey, setRaKey] = useState('');
   const [keyMsg, setKeyMsg] = useState<string | null>(null);
+  const [themes, setThemes] = useState<ThemeInfo[]>([
+    { id: 'mono', name: 'Mono', custom: false },
+    { id: 'light', name: 'Light', custom: false },
+    { id: 'nord', name: 'Nord', custom: false },
+    { id: 'sepia', name: 'Sepia', custom: false },
+  ]);
+  const [themeMsg, setThemeMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
   const [pluginMsg, setPluginMsg] = useState<string | null>(null);
@@ -43,12 +57,16 @@ export default function Settings() {
     listPlugins()
       .then((p) => live && setPlugins(p))
       .catch(() => undefined);
+    listThemes()
+      .then((list) => live && setThemes(list))
+      .catch(() => undefined);
     getDataStatus()
       .then((s) => {
         if (!live) return;
         setStatus(s);
         setSteamId(s.steam_id);
         setIgdbId(s.igdb_client_id);
+        setRaUser(s.ra_username);
       })
       .catch((e) => live && setKeyMsg(String(e)));
     return () => {
@@ -66,11 +84,14 @@ export default function Settings() {
         steamgriddb_api_key: sgdbKey.trim() || null,
         igdb_client_id: igdbId.trim(),
         igdb_client_secret: igdbSecret.trim() || null,
+        ra_username: raUser.trim(),
+        ra_api_key: raKey.trim() || null,
       });
       setStatus(s);
       setSteamKey('');
       setSgdbKey('');
       setIgdbSecret('');
+      setRaKey('');
       setKeyMsg('Keys saved. Moss is refreshing game data in the background.');
       void refreshData(true);
     } catch (e) {
@@ -89,7 +110,8 @@ export default function Settings() {
       setSgdbKey('');
       setIgdbId('');
       setIgdbSecret('');
-      setKeyMsg('Saved keys cleared. The Steam ID was kept.');
+      setRaKey('');
+      setKeyMsg('Saved keys cleared. The Steam ID and RetroAchievements user were kept.');
     } catch (e) {
       setKeyMsg(`Could not clear keys: ${String(e)}`);
     }
@@ -103,48 +125,86 @@ export default function Settings() {
 
   return (
     <div>
-      <h1>Settings</h1>
-      <p className="sub">Changes apply at once and are saved locally.</p>
+      <h1>{t('settings.title')}</h1>
+      <p className="sub">{t('settings.sub')}</p>
 
       <div className="panel pad" style={{ marginBottom: 16 }}>
         <h2>Appearance</h2>
 
         <div className="field">
           <div>
-            <label>Theme</label>
-            <div className="hint">Mono is the default: black and white.</div>
+            <label>{t('settings.theme')}</label>
+            <div className="hint">Mono is the default: black and white. Add your own theme files too.</div>
           </div>
-          <div className="row">
-            <button
-              className={'chip' + (settings.theme === 'mono' ? ' on' : '')}
-              onClick={() => void update({ theme: 'mono' })}
-            >
-              Mono
-            </button>
-            <button
-              className={'chip' + (settings.theme === 'light' ? ' on' : '')}
-              onClick={() => void update({ theme: 'light' })}
-            >
-              Light
-            </button>
-            <button
-              className={'chip' + (settings.theme === 'nord' ? ' on' : '')}
-              onClick={() => void update({ theme: 'nord' })}
-            >
-              Nord
-            </button>
-            <button
-              className={'chip' + (settings.theme === 'sepia' ? ' on' : '')}
-              onClick={() => void update({ theme: 'sepia' })}
-            >
-              Sepia
-            </button>
+          <div>
+            <div className="row" style={{ flexWrap: 'wrap' }}>
+              {themes.map((th) => (
+                <button
+                  key={th.id}
+                  className={'chip' + (settings.theme === th.id ? ' on' : '')}
+                  onClick={() => void update({ theme: th.id })}
+                >
+                  {th.name}
+                </button>
+              ))}
+            </div>
+            <div className="row" style={{ marginTop: 8, flexWrap: 'wrap' }}>
+              <button
+                className="btn small"
+                onClick={() => {
+                  setThemeMsg(null);
+                  void openThemesFolder()
+                    .then((p) => setThemeMsg(`Themes folder: ${p}`))
+                    .catch((e) => setThemeMsg(String(e)));
+                }}
+              >
+                Open themes folder
+              </button>
+              <button
+                className="btn small"
+                onClick={() => {
+                  setThemeMsg(null);
+                  void listThemes()
+                    .then((list) => {
+                      setThemes(list);
+                      setThemeMsg('Theme files reloaded.');
+                      if (settings.theme.startsWith('custom:') && !list.some((x) => x.id === settings.theme)) {
+                        void update({ theme: 'mono' });
+                      }
+                    })
+                    .catch((e) => setThemeMsg(String(e)));
+                }}
+              >
+                Reload theme files
+              </button>
+            </div>
+            <div className="hint" style={{ marginTop: 8 }}>
+              Custom themes are JSON files in the themes folder. Copy example-theme.json.txt to ocean.json
+              (keep .json at the end), edit the colours and press Reload theme files.
+            </div>
+            {themeMsg && <div className="hint" style={{ marginTop: 6 }}>{themeMsg}</div>}
           </div>
         </div>
 
         <div className="field">
           <div>
-            <label>Accent colour</label>
+            <label>{t('settings.language')}</label>
+            <div className="hint">Navigation and common labels. Some help text stays in English.</div>
+          </div>
+          <select
+            className="inp"
+            value={settings.language || 'en'}
+            onChange={(e) => void update({ language: e.target.value })}
+            aria-label={t('settings.language')}
+          >
+            <option value="en">English</option>
+            <option value="de">Deutsch</option>
+          </select>
+        </div>
+
+        <div className="field">
+          <div>
+            <label>{t('settings.accent')}</label>
             <div className="hint">Buttons, active items and highlights. Default is white.</div>
           </div>
           <div className="swatches">
@@ -332,6 +392,40 @@ export default function Settings() {
               />
             </div>
 
+            <div className="field">
+              <div>
+                <label>RetroAchievements user {status.ra_username ? `- ${status.ra_username}` : '- optional'}</label>
+                <div className="hint">Your RetroAchievements user name. Used for emulator game achievements.</div>
+              </div>
+              <input
+                className="inp"
+                type="text"
+                value={raUser}
+                placeholder="RetroAchievements user name"
+                onChange={(e) => setRaUser(e.target.value)}
+                aria-label="RetroAchievements user name"
+                autoComplete="off"
+              />
+            </div>
+
+            <div className="field">
+              <div>
+                <label>RetroAchievements Web API key {status.has_ra_key ? '- saved' : '- optional'}</label>
+                <div className="hint">
+                  Key from retroachievements.org/controlpanel.php (Keys section). Kept on this computer only.
+                </div>
+              </div>
+              <input
+                className="inp"
+                type="password"
+                value={raKey}
+                placeholder={status.has_ra_key ? 'Saved - type a new key to replace' : 'Paste RetroAchievements API key'}
+                onChange={(e) => setRaKey(e.target.value)}
+                aria-label="RetroAchievements API key"
+                autoComplete="off"
+              />
+            </div>
+
             <div className="row" style={{ marginTop: 14, flexWrap: 'wrap' }}>
               <button className="btn primary" disabled={saving} onClick={() => void onSaveKeys()}>
                 {saving ? 'Saving...' : 'Save keys'}
@@ -370,8 +464,9 @@ export default function Settings() {
         </div>
         <p className="note" style={{ marginTop: 8 }}>
           A plugin is a folder in the Moss data folder under plugins/ with a plugin.json file. Example:{' '}
-          <code>{'{"name":"My plugin","version":"1.0","description":"Adds settings","env":{"MY_VAR":"1"}}'}</code>.
-          Enabled plugins add their environment variables when Moss launches a game.
+          <code>{'{"name":"My plugin","version":"1.0","description":"Adds settings","env":{"MY_VAR":"1"},"actions":[{"label":"Run helper","command":"/path/to/helper","args":["--check"],"show_in_menu":true,"before_launch":false}]}'}</code>.
+          Enabled plugins add their environment variables when Moss launches a game, run their actions from
+          the Plugins screen, and run before-launch actions before a game starts.
         </p>
         {plugins.length === 0 ? (
           <p className="note" style={{ marginBottom: 0 }}>No plugins installed.</p>
@@ -423,18 +518,46 @@ export default function Settings() {
             {updateBusy ? 'Checking...' : 'Check for updates'}
           </button>
         </div>
-        {updateMsg && <p className="error">{updateMsg}</p>}
+        {updateMsg && <p className="note">{updateMsg}</p>}
         {updateInfo && (
-          <p className="note" style={{ marginBottom: 0 }}>
-            Current version: {updateInfo.current}. Latest GitHub release: {updateInfo.latest || 'none'}.
-            {updateInfo.available ? ' A new version is available. ' : ' Moss is up to date. '}
-            {updateInfo.url && (
-              <a href={updateInfo.url} target="_blank" rel="noreferrer">
-                {updateInfo.url}
-              </a>
+          <div>
+            <p className="note">
+              Current version: {updateInfo.current}. Latest GitHub release: {updateInfo.latest || 'none'}.
+              {updateInfo.available
+                ? ' A new version is available.'
+                : ' Moss is up to date.'}
+            </p>
+            {updateInfo.available && (
+              <div className="row" style={{ flexWrap: 'wrap' }}>
+                <button
+                  className="btn primary"
+                  disabled={updateBusy}
+                  onClick={() => {
+                    setUpdateBusy(true);
+                    setUpdateMsg(null);
+                    void installUpdate()
+                      .then((m) => setUpdateMsg(m))
+                      .catch((e) => setUpdateMsg(String(e)))
+                      .finally(() => setUpdateBusy(false));
+                  }}
+                >
+                  {updateBusy ? 'Installing...' : 'Download and install update'}
+                </button>
+                {updateInfo.url && (
+                  <a href={updateInfo.url} target="_blank" rel="noreferrer" className="btn small">
+                    Open release page
+                  </a>
+                )}
+              </div>
             )}
-            {updateInfo.available && ' Download the new release from GitHub Releases. Automatic install is not enabled yet.'}
-          </p>
+            {updateInfo.available && (
+              <p className="note">
+                Install downloads the new release. An AppImage replaces the running AppImage. A .deb opens
+                a system password prompt to install. In a development build Moss only downloads the file
+                and shows where it is.
+              </p>
+            )}
+          </div>
         )}
       </div>
 
@@ -443,7 +566,8 @@ export default function Settings() {
         <p className="note" style={{ margin: 0 }}>
           Moss v0.1.0 - MIT License - Tauri 2 + React. Phases 1 to 4 are in: library, real game data,
           Proton tools, overlay, performance profiles, save backups, cloud sync with rclone, emulator ROMs,
-          themes and plugins. No fake data. No Moss account or server.
+          themes, plugins, mods, screenshots, player history and RetroAchievements. No fake data. No Moss
+          account or server.
         </p>
       </div>
     </div>
