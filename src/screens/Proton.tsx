@@ -1,0 +1,211 @@
+import { useEffect, useState } from 'react';
+import GameSelect from '../components/GameSelect';
+import {
+  getGameProfile,
+  getProtonStatus,
+  installDll,
+  installProtonGe,
+  openPrefix,
+  runWinecfg,
+  saveGameProfile,
+} from '../lib/tauri';
+import type { GameProfile, ProtonStatus } from '../types';
+
+function Badge({ on, label }: { on: boolean; label: string }) {
+  return <span className={'chip' + (on ? ' on' : '')}>{label}: {on ? 'found' : 'not found'}</span>;
+}
+
+export default function Proton() {
+  const [status, setStatus] = useState<ProtonStatus | null>(null);
+  const [gameId, setGameId] = useState('');
+  const [profile, setProfile] = useState<GameProfile | null>(null);
+  const [dllPath, setDllPath] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function loadStatus() {
+    try {
+      setStatus(await getProtonStatus());
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  useEffect(() => {
+    void loadStatus();
+  }, []);
+
+  useEffect(() => {
+    if (!gameId) {
+      setProfile(null);
+      return;
+    }
+    getGameProfile(gameId)
+      .then(setProfile)
+      .catch((e) => setError(String(e)));
+  }, [gameId]);
+
+  async function onInstall() {
+    setBusy(true);
+    setError(null);
+    setMsg('Downloading the latest Proton-GE release. This can take a few minutes.');
+    try {
+      const tool = await installProtonGe();
+      await loadStatus();
+      setMsg(`Installed ${tool.name}.`);
+    } catch (e) {
+      setError(String(e));
+      setMsg(null);
+    }
+    setBusy(false);
+  }
+
+  async function onSave() {
+    if (!profile) return;
+    setError(null);
+    try {
+      setProfile(await saveGameProfile(profile));
+      setMsg('Proton settings saved.');
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  async function onPrefix() {
+    if (!gameId) return;
+    setError(null);
+    try {
+      const path = await openPrefix(gameId);
+      setMsg(`Opened prefix folder: ${path}`);
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  async function onWinecfg() {
+    if (!gameId) return;
+    setError(null);
+    try {
+      setMsg(await runWinecfg(gameId));
+    } catch (e) {
+      setError(String(e));
+    }
+  }
+
+  async function onInstallDll() {
+    if (!gameId) return;
+    setError(null);
+    setBusy(true);
+    try {
+      setMsg(await installDll(gameId, dllPath.trim()));
+      setDllPath('');
+    } catch (e) {
+      setError(String(e));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div>
+      <h1>Proton / Wine</h1>
+      <p className="sub">Find Proton versions, install Proton-GE, and manage a game prefix.</p>
+
+      {error && <p className="error">{error}</p>}
+      {msg && <p className="note">{msg}</p>}
+
+      <div className="panel pad" style={{ marginBottom: 16 }}>
+        <div className="spread">
+          <h2 style={{ margin: 0 }}>Tools on this computer</h2>
+          <button className="btn primary" disabled={busy} onClick={() => void onInstall()}>
+            {busy ? 'Installing...' : 'Install latest Proton-GE'}
+          </button>
+        </div>
+        {!status && <p className="note">Checking tools...</p>}
+        {status && (
+          <>
+            <div className="chips" style={{ marginTop: 12, marginBottom: 8 }}>
+              <Badge on={status.umu} label="UMU" />
+              <Badge on={status.protontricks} label="Protontricks" />
+              <Badge on={status.wine} label="Wine" />
+              <Badge on={status.mangohud} label="MangoHud" />
+              <Badge on={status.gamemoderun} label="GameMode" />
+            </div>
+            {status.tools.length === 0 ? (
+              <p className="note" style={{ marginBottom: 0 }}>
+                No Proton versions found. Install Proton-GE above, or install Proton with Steam.
+              </p>
+            ) : (
+              <div className="list">
+                {status.tools.map((t) => (
+                  <div className="item" key={t.path}>
+                    <b>{t.name}</b>
+                    <small>{t.path}</small>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="panel pad" style={{ marginBottom: 16 }}>
+        <h2>Per-game profile</h2>
+        <GameSelect value={gameId} onChange={setGameId} />
+        {!profile && gameId === '' && <p className="note">Choose a game to edit its Proton settings.</p>}
+        {profile && (
+          <>
+            <div className="field">
+              <div>
+                <label>Proton version</label>
+                <div className="hint">Used for the prefix and its tools. Steam games still launch with Steam's own Proton setting.</div>
+              </div>
+              <select
+                className="inp"
+                value={profile.proton_name}
+                onChange={(e) => setProfile({ ...profile, proton_name: e.target.value })}
+              >
+                <option value="">Not set</option>
+                {(status?.tools ?? []).map((t) => (
+                  <option key={t.name} value={t.name}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
+              <button className="btn primary" onClick={() => void onSave()}>
+                Save profile
+              </button>
+              <button className="btn" onClick={() => void onPrefix()}>
+                Open prefix folder
+              </button>
+              <button className="btn" onClick={() => void onWinecfg()}>
+                Run winecfg
+              </button>
+            </div>
+            <div className="field" style={{ marginTop: 14 }}>
+              <div>
+                <label>Install a DLL</label>
+                <div className="hint">Full path to a .dll file. Moss copies it to system32 and runs regsvr32 in the prefix.</div>
+              </div>
+              <input
+                className="inp"
+                value={dllPath}
+                placeholder="/home/you/Downloads/d3d11.dll"
+                onChange={(e) => setDllPath(e.target.value)}
+                aria-label="DLL file path"
+              />
+            </div>
+            <button className="btn" disabled={busy || !dllPath.trim()} onClick={() => void onInstallDll()}>
+              Install DLL
+            </button>
+            <p className="note" style={{ marginBottom: 0 }}>
+              Prefix folder: a per-game folder in Moss data. The first winecfg or DLL action lets Proton create it.
+            </p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
