@@ -202,3 +202,131 @@ pub struct RefreshReport {
     pub achievements_synced: usize,
     pub errors: Vec<String>,
 }
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct GameProfile {
+    pub game_id: String,
+    pub proton_name: String,
+    pub launch_options: String,
+    pub gamemode: bool,
+    pub hdr: bool,
+    pub fps_limit: i64,
+    pub save_paths: String,
+    pub controller_layout: String,
+    pub controller_deadzone: i64,
+    pub controller_vibration: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct OverlayConfig {
+    pub enabled: bool,
+    pub fps: bool,
+    pub frametime: bool,
+    pub cpu: bool,
+    pub gpu: bool,
+    pub temps: bool,
+    pub vram: bool,
+    pub clock: bool,
+    pub battery: bool,
+    pub position: String,
+    pub scale: f64,
+    pub opacity: f64,
+    pub font: String,
+    pub accent: String,
+}
+
+impl Default for OverlayConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            fps: true,
+            frametime: true,
+            cpu: true,
+            gpu: true,
+            temps: true,
+            vram: true,
+            clock: false,
+            battery: false,
+            position: "top-left".to_string(),
+            scale: 1.0,
+            opacity: 0.45,
+            font: String::new(),
+            accent: "#ffffff".to_string(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct ProtonTool {
+    pub name: String,
+    pub path: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct ProtonStatus {
+    pub tools: Vec<ProtonTool>,
+    pub umu: bool,
+    pub protontricks: bool,
+    pub wine: bool,
+    pub mangohud: bool,
+    pub gamemoderun: bool,
+    pub rclone: bool,
+    pub retroarch: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct Collection {
+    pub id: i64,
+    pub name: String,
+    pub game_ids: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct CoverOption {
+    pub url: String,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct BackupInfo {
+    pub name: String,
+    pub created_at: i64,
+    pub files: i64,
+    pub bytes: i64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct CloudStatus {
+    pub rclone: bool,
+    pub remotes: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct PluginInfo {
+    pub name: String,
+    pub version: String,
+    pub description: String,
+    pub enabled: bool,
+    pub env_count: usize,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct UpdateInfo {
+    pub current: String,
+    pub latest: String,
+    pub url: String,
+    pub available: bool,
+    pub notes: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct LaunchPreview {
+    pub command: String,
+    pub env: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct ControllerDevice {
+    pub name: String,
+    pub path: String,
+}

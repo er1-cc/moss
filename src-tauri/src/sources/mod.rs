@@ -1,4 +1,5 @@
 pub mod desktop;
+pub mod emulator;
 pub mod heroic;
 pub mod lutris;
 pub mod steam;
@@ -12,6 +13,7 @@ pub fn detect_all() -> Vec<Game> {
     out.extend(lutris::detect());
     out.extend(heroic::detect());
     out.extend(desktop::detect());
+    out.extend(emulator::detect());
 
     let mut seen = HashSet::new();
     out.retain(|g| seen.insert(g.id.clone()));
