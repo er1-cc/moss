@@ -1,6 +1,6 @@
 use crate::models::{
-    Achievement, AchievementSummary, AchievementSync, Game, GameMeta, Hltb, Recap, RecapTop, Settings,
-    SteamStats,
+    Achievement, AchievementSummary, AchievementSync, Collection, Game, GameMeta, GameProfile, Hltb,
+    OverlayConfig, Recap, RecapTop, Settings, SteamStats,
 };
 use chrono::{Datelike, Local, NaiveDate, TimeZone};
 use rusqlite::{params, Connection, OptionalExtension, Row};
@@ -50,6 +50,27 @@ pub fn open(path: &Path) -> Result<Connection, String> {
            unlocked INTEGER NOT NULL DEFAULT 0, fetched_at INTEGER NOT NULL,
            status TEXT NOT NULL DEFAULT 'none', message TEXT,
            source TEXT NOT NULL DEFAULT ''
+         );
+         CREATE TABLE IF NOT EXISTS game_profiles(
+           game_id TEXT PRIMARY KEY, proton_name TEXT NOT NULL DEFAULT '',
+           launch_options TEXT NOT NULL DEFAULT '', gamemode INTEGER NOT NULL DEFAULT 0,
+           hdr INTEGER NOT NULL DEFAULT 0, fps_limit INTEGER NOT NULL DEFAULT 0,
+           save_paths TEXT NOT NULL DEFAULT '', controller_layout TEXT NOT NULL DEFAULT 'xbox',
+           controller_deadzone INTEGER NOT NULL DEFAULT 15,
+           controller_vibration INTEGER NOT NULL DEFAULT 1
+         );
+         CREATE TABLE IF NOT EXISTS collections(
+           id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE
+         );
+         CREATE TABLE IF NOT EXISTS collection_games(
+           collection_id INTEGER NOT NULL, game_id TEXT NOT NULL,
+           PRIMARY KEY(collection_id, game_id)
+         );
+         CREATE TABLE IF NOT EXISTS game_tags(
+           game_id TEXT NOT NULL, tag TEXT NOT NULL, PRIMARY KEY(game_id, tag)
+         );
+         CREATE TABLE IF NOT EXISTS plugin_state(
+           name TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1
          );",
     )
     .map_err(|e| e.to_string())?;
@@ -561,6 +582,217 @@ pub fn list_meta(conn: &Connection) -> Result<HashMap<String, GameMeta>, String>
         }
     }
     Ok(map)
+}
+
+// ---------- Phase 3 / 4 profiles, collections, overlay, plugins ----------
+
+pub fn get_profile(conn: &Connection, game_id: &str) -> Result<GameProfile, String> {
+    let found = conn
+        .query_row(
+            "SELECT proton_name, launch_options, gamemode, hdr, fps_limit, save_paths,
+                    controller_layout, controller_deadzone, controller_vibration
+             FROM game_profiles WHERE game_id = ?1",
+            params![game_id],
+            |r| {
+                Ok(GameProfile {
+                    game_id: game_id.to_string(),
+                    proton_name: r.get(0)?,
+                    launch_options: r.get(1)?,
+                    gamemode: r.get::<_, i64>(2)? != 0,
+                    hdr: r.get::<_, i64>(3)? != 0,
+                    fps_limit: r.get(4)?,
+                    save_paths: r.get(5)?,
+                    controller_layout: r.get(6)?,
+                    controller_deadzone: r.get(7)?,
+                    controller_vibration: r.get::<_, i64>(8)? != 0,
+                })
+            },
+        )
+        .optional()
+        .map_err(|e| e.to_string())?;
+    Ok(found.unwrap_or_else(|| GameProfile {
+        game_id: game_id.to_string(),
+        controller_layout: "xbox".to_string(),
+        controller_deadzone: 15,
+        controller_vibration: true,
+        ..Default::default()
+    }))
+}
+
+pub fn save_profile(conn: &Connection, p: &GameProfile) -> Result<(), String> {
+    conn.execute(
+        "INSERT INTO game_profiles(game_id, proton_name, launch_options, gamemode, hdr, fps_limit,
+             save_paths, controller_layout, controller_deadzone, controller_vibration)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+         ON CONFLICT(game_id) DO UPDATE SET
+           proton_name=excluded.proton_name, launch_options=excluded.launch_options,
+           gamemode=excluded.gamemode, hdr=excluded.hdr, fps_limit=excluded.fps_limit,
+           save_paths=excluded.save_paths, controller_layout=excluded.controller_layout,
+           controller_deadzone=excluded.controller_deadzone,
+           controller_vibration=excluded.controller_vibration",
+        params![
+            p.game_id,
+            p.proton_name,
+            p.launch_options,
+            if p.gamemode { 1 } else { 0 },
+            if p.hdr { 1 } else { 0 },
+            p.fps_limit,
+            p.save_paths,
+            p.controller_layout,
+            p.controller_deadzone,
+            if p.controller_vibration { 1 } else { 0 }
+        ],
+    )
+    .map(|_| ())
+    .map_err(|e| e.to_string())
+}
+
+fn collection_game_ids(conn: &Connection, collection_id: i64) -> Result<Vec<String>, String> {
+    let mut stmt = conn
+        .prepare("SELECT game_id FROM collection_games WHERE collection_id = ?1 ORDER BY game_id")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map(params![collection_id], |r| r.get::<_, String>(0))
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r.map_err(|e| e.to_string())?);
+    }
+    Ok(out)
+}
+
+pub fn list_collections(conn: &Connection) -> Result<Vec<Collection>, String> {
+    let mut stmt = conn
+        .prepare("SELECT id, name FROM collections ORDER BY name COLLATE NOCASE")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))
+        .map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for r in rows {
+        let (id, name) = r.map_err(|e| e.to_string())?;
+        let game_ids = collection_game_ids(conn, id)?;
+        out.push(Collection { id, name, game_ids });
+    }
+    Ok(out)
+}
+
+pub fn create_collection(conn: &Connection, name: &str) -> Result<Collection, String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Collection name is empty".to_string());
+    }
+    conn.execute("INSERT OR IGNORE INTO collections(name) VALUES (?1)", params![name])
+        .map_err(|e| e.to_string())?;
+    let id: i64 = conn
+        .query_row("SELECT id FROM collections WHERE name = ?1 COLLATE NOCASE", params![name], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+    let stored: String = conn
+        .query_row("SELECT name FROM collections WHERE id = ?1", params![id], |r| r.get(0))
+        .map_err(|e| e.to_string())?;
+    Ok(Collection { id, name: stored, game_ids: collection_game_ids(conn, id)? })
+}
+
+pub fn delete_collection(conn: &Connection, id: i64) -> Result<(), String> {
+    conn.execute("DELETE FROM collection_games WHERE collection_id = ?1", params![id])
+        .map_err(|e| e.to_string())?;
+    conn.execute("DELETE FROM collections WHERE id = ?1", params![id])
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+pub fn set_collection_game(conn: &Connection, collection_id: i64, game_id: &str, on: bool) -> Result<(), String> {
+    if on {
+        conn.execute(
+            "INSERT OR IGNORE INTO collection_games(collection_id, game_id) VALUES (?1, ?2)",
+            params![collection_id, game_id],
+        )
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+    } else {
+        conn.execute(
+            "DELETE FROM collection_games WHERE collection_id = ?1 AND game_id = ?2",
+            params![collection_id, game_id],
+        )
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+    }
+}
+
+pub fn all_tags(conn: &Connection) -> Result<HashMap<String, Vec<String>>, String> {
+    let mut stmt = conn
+        .prepare("SELECT game_id, tag FROM game_tags ORDER BY tag COLLATE NOCASE")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+        .map_err(|e| e.to_string())?;
+    let mut map: HashMap<String, Vec<String>> = HashMap::new();
+    for r in rows {
+        let (game_id, tag) = r.map_err(|e| e.to_string())?;
+        map.entry(game_id).or_default().push(tag);
+    }
+    Ok(map)
+}
+
+pub fn set_tags(conn: &Connection, game_id: &str, tags: &[String]) -> Result<(), String> {
+    conn.execute_batch("BEGIN;").map_err(|e| e.to_string())?;
+    let result = (|| -> Result<(), String> {
+        conn.execute("DELETE FROM game_tags WHERE game_id = ?1", params![game_id])
+            .map_err(|e| e.to_string())?;
+        for tag in tags {
+            let t = tag.trim();
+            if t.is_empty() {
+                continue;
+            }
+            conn.execute(
+                "INSERT OR IGNORE INTO game_tags(game_id, tag) VALUES (?1, ?2)",
+                params![game_id, t],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    })();
+    match result {
+        Ok(()) => conn.execute_batch("COMMIT;").map_err(|e| e.to_string()),
+        Err(e) => {
+            let _ = conn.execute_batch("ROLLBACK;");
+            Err(e)
+        }
+    }
+}
+
+pub fn get_overlay(conn: &Connection) -> OverlayConfig {
+    let raw: Option<String> = conn
+        .query_row("SELECT value FROM settings WHERE key = 'overlay'", [], |r| r.get(0))
+        .ok();
+    raw.and_then(|s| serde_json::from_str::<OverlayConfig>(&s).ok())
+        .unwrap_or_default()
+}
+
+pub fn save_overlay(conn: &Connection, o: &OverlayConfig) -> Result<(), String> {
+    let json = serde_json::to_string(o).map_err(|e| e.to_string())?;
+    conn.execute("INSERT OR REPLACE INTO settings(key, value) VALUES ('overlay', ?1)", params![json])
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+pub fn plugin_enabled(conn: &Connection, name: &str) -> bool {
+    conn.query_row(
+        "SELECT enabled FROM plugin_state WHERE name = ?1",
+        params![name],
+        |r| r.get::<_, i64>(0),
+    )
+    .map(|v| v != 0)
+    .unwrap_or(true)
+}
+
+pub fn set_plugin_enabled(conn: &Connection, name: &str, enabled: bool) -> Result<(), String> {
+    conn.execute(
+        "INSERT OR REPLACE INTO plugin_state(name, enabled) VALUES (?1, ?2)",
+        params![name, if enabled { 1 } else { 0 }],
+    )
+    .map(|_| ())
+    .map_err(|e| e.to_string())
 }
 
 pub fn achievement_summary(conn: &Connection) -> Result<Vec<AchievementSummary>, String> {
