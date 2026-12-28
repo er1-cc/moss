@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useLibrary } from '../stores/library';
 import { formatDate, formatDuration } from '../lib/format';
-import { getAchievements } from '../lib/tauri';
-import type { Achievement, AchievementsView } from '../types';
+import { getAchievements, searchCoverOptions, setGameCover } from '../lib/tauri';
+import type { Achievement, AchievementsView, CoverOption } from '../types';
 
 type DetailTab = 'overview' | 'achievements';
 type AchFilter = 'all' | 'unlocked' | 'locked';
@@ -46,6 +46,9 @@ export default function GameDetail() {
   const [achFilter, setAchFilter] = useState<AchFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
   const [refreshMsg, setRefreshMsg] = useState<string | null>(null);
+  const [coverOptions, setCoverOptions] = useState<CoverOption[] | null>(null);
+  const [coverMsg, setCoverMsg] = useState<string | null>(null);
+  const [coverBusy, setCoverBusy] = useState(false);
   const gameId = game?.id;
 
   useEffect(() => {
@@ -114,6 +117,50 @@ export default function GameDetail() {
   const m = meta[game.id];
   const hltb = m?.hltb ?? null;
   const stats = m?.stats ?? null;
+
+  async function onFixCover() {
+    if (!game) return;
+    setCoverBusy(true);
+    setCoverMsg(null);
+    try {
+      const list = await searchCoverOptions(game.id);
+      setCoverOptions(list);
+    } catch (e) {
+      setCoverMsg(String(e));
+      setCoverOptions(null);
+    }
+    setCoverBusy(false);
+  }
+
+  async function onPickCover(option: CoverOption) {
+    if (!game) return;
+    setCoverBusy(true);
+    setCoverMsg(null);
+    try {
+      await setGameCover(game.id, option.url, option.source);
+      setCoverOptions(null);
+      await refresh();
+      setCoverMsg(`Cover set from ${option.source}.`);
+    } catch (e) {
+      setCoverMsg(String(e));
+    }
+    setCoverBusy(false);
+  }
+
+  async function onResetCover() {
+    if (!game) return;
+    setCoverBusy(true);
+    setCoverMsg(null);
+    try {
+      await setGameCover(game.id, null, null);
+      setCoverOptions(null);
+      await refresh();
+      setCoverMsg('Cover reset to the default source.');
+    } catch (e) {
+      setCoverMsg(String(e));
+    }
+    setCoverBusy(false);
+  }
   const allAch = ach?.game_id === game.id ? ach.achievements : [];
   const sync = ach?.game_id === game.id ? ach.sync : null;
   const filteredAch = allAch.filter((a) => {
@@ -173,11 +220,58 @@ export default function GameDetail() {
             <button className="btn" disabled={refreshing} onClick={() => void onRefresh()}>
               {refreshing ? 'Refreshing...' : 'Refresh data'}
             </button>
+            <button className="btn" disabled={coverBusy} onClick={() => void onFixCover()}>
+              {coverBusy ? 'Working...' : 'Fix cover'}
+            </button>
+            {m?.cover_source && (
+              <button className="btn" disabled={coverBusy} onClick={() => void onResetCover()}>
+                Use default cover
+              </button>
+            )}
           </div>
           {refreshMsg && (
             <p className="note" style={{ marginTop: 10 }}>
               {refreshMsg}
             </p>
+          )}
+          {coverMsg && (
+            <p className="note" style={{ marginTop: 10 }}>
+              {coverMsg}
+            </p>
+          )}
+          {coverOptions && coverOptions.length > 0 && (
+            <div className="panel pad" style={{ marginTop: 12 }}>
+              <div className="spread">
+                <b>Pick a cover</b>
+                <button className="btn small" onClick={() => setCoverOptions(null)}>
+                  Close
+                </button>
+              </div>
+              <div className="cover-picker">
+                {coverOptions.map((o) => (
+                  <button
+                    key={o.url}
+                    className="cover-option"
+                    title={`Use cover from ${o.source}`}
+                    disabled={coverBusy}
+                    onClick={() => void onPickCover(o)}
+                  >
+                    <img
+                      src={o.url}
+                      alt=""
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                    />
+                    <small>{o.source}</small>
+                  </button>
+                ))}
+              </div>
+              <p className="note" style={{ marginBottom: 0 }}>
+                Click a cover to use it. Covers come from SteamGridDB and IGDB.
+              </p>
+            </div>
           )}
 
           <div className="tabs">

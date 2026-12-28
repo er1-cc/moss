@@ -448,7 +448,7 @@ export default function Library() {
                       await reloadTaxonomy();
                       setEditGame(null);
                     } catch (e) {
-                      setEditError(e);
+                      setEditError(String(e));
                     }
                   })();
                 }}
