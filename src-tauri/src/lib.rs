@@ -6,6 +6,11 @@ mod models;
 mod services;
 mod sources;
 mod state;
+mod vpad;
+
+pub fn run_vpad(args: &[String]) -> i32 {
+    vpad::run_cli(args)
+}
 
 use services::artwork::IgdbToken;
 use services::hltb::HltbAuth;
@@ -32,6 +37,7 @@ pub fn run() {
                 agent: services::http::agent(),
                 hltb_auth: Mutex::new(HltbAuth::default()),
                 igdb_token: Mutex::new(IgdbToken::default()),
+                vpad: Mutex::new(None),
             });
             Ok(())
         })
@@ -83,7 +89,26 @@ pub fn run() {
             features::get_cloud_status,
             features::cloud_push,
             features::cloud_pull,
-            features::check_for_update
+            features::check_for_update,
+            features::install_update,
+            features::run_plugin_action,
+            features::get_virtual_pad_status,
+            features::start_virtual_pad,
+            features::stop_virtual_pad,
+            features::list_screenshots,
+            features::take_screenshot,
+            features::delete_screenshot,
+            features::list_mods,
+            features::import_mod,
+            features::set_mod_enabled,
+            features::delete_mod,
+            features::export_collection_json,
+            features::import_collection_json,
+            features::list_themes,
+            features::get_custom_theme,
+            features::open_themes_folder,
+            features::get_player_history,
+            features::test_cloud
         ])
         .run(tauri::generate_context!())
         .expect("error while running Moss");

@@ -25,3 +25,5 @@ dirs = "5"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 ureq = { version = "2", features = ["json"] }
 flate2 = "1"
+libc = "0.2"
+base64 = "0.22"

@@ -11,4 +11,5 @@ pub struct AppState {
     pub agent: ureq::Agent,
     pub hltb_auth: Mutex<HltbAuth>,
     pub igdb_token: Mutex<IgdbToken>,
+    pub vpad: Mutex<Option<std::process::Child>>,
 }
