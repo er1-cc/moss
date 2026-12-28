@@ -1,10 +1,8 @@
 # Moss
 
-**A fast, beautiful Linux game launcher - in design phase.**
+**A fast, beautiful Linux game launcher - Phase 1 build started.**
 
 Moss finds your games for you, tells you how long they take, and lets you play them your way - with a calm frosted-glass UI.
-
-> **Status:** Design only. No app code yet. This repo holds the GitHub Pages site and the project plan.
 
 **Website:** https://er1-cc.github.io/moss/ (enable GitHub Pages: Deploy from branch, main, /docs)
 
@@ -14,49 +12,50 @@ Moss finds your games for you, tells you how long they take, and lets you play t
 - **UI:** TypeScript + React (locked)
 - **Launchers:** Steam, Lutris, Heroic (Epic / GOG)
 - **License:** MIT
-- **Cloud sync (locked):** No Moss account and no Moss cloud server. Saves and library sync to your own cloud with rclone, or export/import as JSON. You keep your data. Moss costs nothing to run.
+- **Theme:** black and white by default (Mono). The accent colour is user-selectable in Settings with a colour picker.
+- **Cloud sync:** No Moss account, no Moss server. rclone to your own cloud, or JSON export/import.
 
 ## Core features
 
 - Auto game detection - Steam, Lutris, Heroic, .desktop files, custom folders
 - HowLongToBeat - Main Story / Main + Extra / Completionist time on each card
 - SteamDB - achievements, peak players, price history, tags (cached locally)
-- Achievements (real data only) - Moss never invents achievements. Steam: real Steam Web API data + SteamDB icons, text, unlock rates. Unlock in Steam. Non-Steam: only real sources (Epic/GOG via Heroic, RetroAchievements). No source = no achievements shown.
-- Custom overlay - FPS, frame time, CPU/GPU, temps, clock - move, resize, toggle (MangoHud-style)
-- Frosted-glass UI - blur, transparency, accent color, themes
+- Achievements (real data only) - Steam Web API + SteamDB; non-Steam only from real sources
+- Custom overlay - FPS, frame time, CPU/GPU, temps, clock (MangoHud)
+- Frosted-glass UI - blur, transparency, accent color, themes. Default black and white.
 - Auto update - background updates + GitHub Releases
-- Proton/Wine manager - Proton-GE and UMU, per-game prefix and version, launch options, missing DLLs
-- Controller emulator - DualSense / DS4 style and Xbox style virtual controllers, remap, dead-zone, vibration, one profile per game
-- Cover art - SteamGridDB + IGDB art, local cache, one-click fix for wrong covers
-- Performance profiles - MangoHud profiles, GameMode, CPU governor, HDR hints, per game
-- Library tools - collections, tags, favourites, search, sort, export/import JSON
-- **Play time and recap** - Moss tracks play time for every game. A Recap screen shows each month and each year: total hours played, games played, achievements unlocked, most played game, new games added, and a compare to the month or year before. Built from your real play sessions.
-- Saves and backups - screenshot manager, save backup with rclone, restore in one click
-- Emulator support - RetroArch and other emulators as game sources (later phase)
-- Mods, plugins, themes - plugin system and theme marketplace (later phase)
+- Proton/Wine manager - Proton-GE, UMU, per-game prefix and version
+- Controller emulator - DualSense (DS4) and Xbox virtual pads
+- Cover art - SteamGridDB + IGDB, local cache
+- Performance profiles - MangoHud, GameMode, CPU governor, HDR
+- Library tools - collections, tags, favourites, search, sort
+- Play time and recap - real sessions; month and year recap
+- Saves and backups - screenshot manager, rclone backup
+- Emulator support - later phase
+- Mods, plugins, themes - later phase
 
 ## Roadmap
 
 | Phase | What |
 |---|---|
-| 0 - Design | This page. Tech and features decided. Phase 1 design done (screens, layout, file tree). |
-| 1 - MVP | Detect Steam + Lutris + Heroic games, launch, library grid, frosted UI, cover art, play time |
-| 2 - Data | HowLongToBeat, SteamDB, SteamGridDB, search, collections, recap (month / year), real achievements |
-| 3 - Power | Proton/Wine manager, controller emulator, overlay, performance profiles, AppImage/.deb/Flatpak, auto update, save backups, cloud sync |
+| 0 - Design | Done: screens, layout, file tree (docs/design.md). |
+| 1 - MVP | Tauri 2 + React scaffold, Steam/Lutris/Heroic detection, launch, library grid, frosted UI, play time, settings with colour picker |
+| 2 - Data | HowLongToBeat, SteamDB, SteamGridDB, search, collections, recap, real achievements |
+| 3 - Power | Proton/Wine manager, controller emulator, overlay, performance profiles, builds, auto update, saves, cloud sync |
 | 4 - Polish | Themes, plugins, emulator support, translations |
 
 ## Tech (locked)
 
 - App: Tauri 2 (Rust + web UI)
-- UI: TypeScript + React
+- UI: TypeScript + React + Vite
 - Data: SQLite locally, cached API results, keys in system keyring
 - Distribute: GitHub Releases (.AppImage, .deb, Flatpak to Flathub)
 
 ## Design docs
 
-- docs/design.md - Phase 1 spec: screens, layout, Tauri 2 + React file structure
+- docs/design.md - Phase 1 spec
 - docs/phase1.html - visual mockup
 
 ## GitHub Pages
 
-Source is in /docs. In repo Settings, Pages, choose Deploy from a branch, branch main, folder /docs.
+Source is in /docs. Repo Settings, Pages: Deploy from a branch, main, /docs.
