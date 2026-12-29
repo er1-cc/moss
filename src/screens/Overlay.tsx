@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getOverlayConfig, getProtonStatus, saveOverlayConfig } from '../lib/tauri';
+import { useT } from '../lib/i18n';
 import type { OverlayConfig } from '../types';
 
 type ToggleKey = 'fps' | 'frametime' | 'cpu' | 'gpu' | 'temps' | 'vram' | 'clock' | 'battery';
@@ -16,6 +17,7 @@ const toggles: Array<{ key: ToggleKey; label: string }> = [
 ];
 
 export default function Overlay() {
+  const t = useT();
   const [config, setConfig] = useState<OverlayConfig | null>(null);
   const [mangohud, setMangohud] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -35,7 +37,7 @@ export default function Overlay() {
     setError(null);
     try {
       setConfig(await saveOverlayConfig(config));
-      setMsg('Overlay settings saved. They apply to games launched from Moss.');
+      setMsg(t('Overlay settings saved. They apply to games launched from Moss.'));
     } catch (e) {
       setError(String(e));
     }
@@ -47,17 +49,17 @@ export default function Overlay() {
 
   return (
     <div>
-      <h1>Overlay</h1>
-      <p className="sub">MangoHud overlay options for games launched from Moss.</p>
+      <h1>{t('Overlay')}</h1>
+      <p className="sub">{t('MangoHud overlay options for games launched from Moss.')}</p>
       {error && <p className="error">{error}</p>}
       {msg && <p className="note">{msg}</p>}
-      {!config && !error && <div className="panel pad note">Loading overlay settings...</div>}
+      {!config && !error && <div className="panel pad note">{t('Loading overlay settings...')}</div>}
 
       {config && (
         <div className="panel pad">
           <div className="field">
             <div>
-              <label>Enable overlay</label>
+              <label>{t('Enable overlay')}</label>
               <div className="hint">Adds MangoHud to each launch. Press Shift+F12 in a game to show or hide it.</div>
             </div>
             <input
@@ -69,34 +71,33 @@ export default function Overlay() {
 
           {!mangohud && (
             <p className="note">
-              MangoHud is not installed. Install it with your package manager (for example the mangohud
-              package) to see the overlay.
+              {t('MangoHud is not installed. Install it with your package manager (for example the mangohud package) to see the overlay.')}
             </p>
           )}
 
           <div className="chips" style={{ marginTop: 12 }}>
-            {toggles.map((t) => (
+            {toggles.map((item) => (
               <button
-                key={t.key}
-                className={'chip' + (config[t.key] ? ' on' : '')}
-                onClick={() => set(t.key, !config[t.key])}
+                key={item.key}
+                className={'chip' + (config[item.key] ? ' on' : '')}
+                onClick={() => set(item.key, !config[item.key])}
               >
-                {t.label}
+                {t(item.label)}
               </button>
             ))}
           </div>
 
           <div className="field">
-            <label>Position</label>
+            <label>{t('Position')}</label>
             <select className="inp" value={config.position} onChange={(e) => set('position', e.target.value)}>
-              <option value="top-left">Top left</option>
-              <option value="top-right">Top right</option>
-              <option value="bottom-left">Bottom left</option>
-              <option value="bottom-right">Bottom right</option>
+              <option value="top-left">{t('Top left')}</option>
+              <option value="top-right">{t('Top right')}</option>
+              <option value="bottom-left">{t('Bottom left')}</option>
+              <option value="bottom-right">{t('Bottom right')}</option>
             </select>
           </div>
           <div className="field">
-            <label>Scale: {config.scale.toFixed(2)}</label>
+            <label>{t('Scale')}: {config.scale.toFixed(2)}</label>
             <input
               type="range"
               min={0.5}
@@ -107,7 +108,7 @@ export default function Overlay() {
             />
           </div>
           <div className="field">
-            <label>Background opacity: {Math.round(config.opacity * 100)}%</label>
+            <label>{t('Background opacity')}: {Math.round(config.opacity * 100)}%</label>
             <input
               type="range"
               min={0}
@@ -119,7 +120,7 @@ export default function Overlay() {
           </div>
           <div className="field">
             <div>
-              <label>Font file</label>
+              <label>{t('Font file')}</label>
               <div className="hint">Optional full path to a .ttf file for MangoHud.</div>
             </div>
             <input
@@ -131,7 +132,7 @@ export default function Overlay() {
             />
           </div>
           <div className="field">
-            <label>Text colour</label>
+            <label>{t('Text colour')}</label>
             <input
               type="color"
               value={config.accent}
@@ -141,7 +142,7 @@ export default function Overlay() {
           </div>
 
           <button className="btn primary" onClick={() => void onSave()}>
-            Save overlay settings
+            {t('Save overlay settings')}
           </button>
         </div>
       )}
