@@ -1,5 +1,5 @@
 use crate::db;
-use crate::models::StoreSearchResult;
+use crate::models::{StoreMatch, StoreSearchResult};
 use crate::services::artwork::{clear_igdb_token, igdb_access_token};
 use crate::services::{as_f64, as_i64, hltb, http, keys, normalize_name, url_encode};
 use crate::state::AppState;
@@ -130,7 +130,7 @@ fn igdb_search(
                     if let Some(u) = game.pointer("/cover/url").and_then(|x| x.as_str()) {
                         let mut url = u.replace("t_thumb", "t_cover_big");
                         if let Some(rest) = url.strip_prefix("//") {
-                            url = format!("https://{}", rest);
+                            url = format!("https:://{}", rest);
                         } else if let Some(rest) = url.strip_prefix("http://") {
                             url = format!("https://{}", rest);
                         }
@@ -187,6 +187,7 @@ fn igdb_search(
                         hltb_url: None,
                         owned: false,
                         source: "IGDB".to_string(),
+                        store_matches: Vec::new(),
                     });
                 }
                 return Ok(out);
@@ -257,6 +258,7 @@ fn cheap_search(agent: &ureq::Agent, query: &str) -> Result<Vec<StoreSearchResul
             hltb_url: None,
             owned: false,
             source: "CheapShark".to_string(),
+            store_matches: Vec::new(),
         };
         let detail_url = format!("{}/games?id={}", CHEAPSHARK_BASE, url_encode(game_id));
         if let Ok(detail) = http::get_json(agent, &detail_url, &[]) {
@@ -425,6 +427,40 @@ fn owned_titles(state: &AppState) -> HashSet<String> {
     out
 }
 
+fn match_in_library(title: &str, items: &[(String, String)]) -> Option<(String, String)> {
+    let q = norm(title);
+    if q.is_empty() || items.is_empty() {
+        return None;
+    }
+    if let Some(exact) = items.iter().find(|(_, t)| norm(t) == q) {
+        return Some(exact.clone());
+    }
+    let named: Vec<(String, usize)> = items
+        .iter()
+        .enumerate()
+        .map(|(i, (_, t))| (t.clone(), i))
+        .collect();
+    crate::services::best_name_match(title, &named).map(|idx| items[*idx].clone())
+}
+
+fn owned_store_matches(title: &str, owned: &crate::store_install::OwnedLibrary) -> Vec<StoreMatch> {
+    let mut out = Vec::new();
+    for (store, items) in [
+        ("epic", &owned.epic),
+        ("gog", &owned.gog),
+        ("amazon", &owned.amazon),
+    ] {
+        if let Some((id, lib_title)) = match_in_library(title, items) {
+            out.push(StoreMatch {
+                store: store.to_string(),
+                id,
+                title: lib_title,
+            });
+        }
+    }
+    out
+}
+
 #[tauri::command]
 pub async fn search_store_games(state: State<'_, AppState>, query: String) -> Result<Vec<StoreSearchResult>, String> {
     let query = clean_query(&query);
@@ -459,8 +495,10 @@ pub async fn search_store_games(state: State<'_, AppState>, query: String) -> Re
     }
 
     let owned = owned_titles(&state);
+    let store_libs = crate::store_install::owned_library();
     for r in &mut results {
         r.owned = owned.contains(&norm(&r.title));
+        r.store_matches = owned_store_matches(&r.title, &store_libs);
     }
 
     let mut hltb_checked = 0;
