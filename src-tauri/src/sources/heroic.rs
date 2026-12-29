@@ -23,7 +23,10 @@ fn candidate_files() -> Vec<(PathBuf, &'static str)> {
         out.push((root.join("gog_store/installed.json"), "gog"));
         out.push((root.join("store/gog/installed.json"), "gog"));
         // Amazon
+        out.push((root.join("nile_config/nile/installed.json"), "nile"));
         out.push((root.join("nile_store/installed.json"), "nile"));
+        out.push((root.join("store/nile/installed.json"), "nile"));
+        out.push((root.join("store/amazon/installed.json"), "nile"));
     }
     // Standalone Legendary (Heroic reads the same folder)
     out.push((home.join(".config/legendary/installed.json"), "legendary"));
@@ -118,8 +121,53 @@ fn walk(value: &Value, key_hint: &str, runner: &str, out: &mut Vec<Game>) {
     }
 }
 
+fn gog_titles(root: &Path) -> std::collections::HashMap<String, String> {
+    let mut map = std::collections::HashMap::new();
+    for rel in ["store_cache/gog_library.json", "gog_store/library.json"] {
+        let path = root.join(rel);
+        let raw = match fs::read_to_string(&path) {
+            Ok(r) => r,
+            Err(_) => continue,
+        };
+        let json: Value = match serde_json::from_str(&raw) {
+            Ok(j) => j,
+            Err(_) => continue,
+        };
+        let games = match &json {
+            Value::Object(obj) => obj.get("games"),
+            Value::Array(_) => Some(&json),
+            _ => None,
+        };
+        if let Some(Value::Array(items)) = games {
+            for item in items {
+                let id = as_str(item.get("app_name"))
+                    .or_else(|| as_str(item.get("appName")))
+                    .or_else(|| as_str(item.get("id")))
+                    .unwrap_or_default();
+                let title = as_str(item.get("title"))
+                    .or_else(|| as_str(item.get("name")))
+                    .unwrap_or_default();
+                if !id.is_empty() && !title.is_empty() {
+                    map.insert(id, title);
+                }
+            }
+        }
+    }
+    map
+}
+
 pub fn detect() -> Vec<Game> {
     let mut out = Vec::new();
+    let mut titles = std::collections::HashMap::new();
+    for root in [
+        dirs::home_dir().map(|h| h.join(".config/heroic")),
+        dirs::home_dir().map(|h| h.join(".var/app/com.heroicgameslauncher.hgl/config/heroic")),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        titles.extend(gog_titles(&root));
+    }
     for (file, runner) in candidate_files() {
         let raw = match fs::read_to_string(&file) {
             Ok(r) => r,
@@ -136,6 +184,13 @@ pub fn detect() -> Vec<Game> {
                 }
             }
             other => walk(other, "", runner, &mut out),
+        }
+    }
+    for g in &mut out {
+        if g.name == g.app_id {
+            if let Some(t) = titles.get(&g.app_id) {
+                g.name = t.clone();
+            }
         }
     }
     out
