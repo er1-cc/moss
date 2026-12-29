@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useLibrary } from '../stores/library';
+import { useT } from '../lib/i18n';
 import { formatDate, formatDuration } from '../lib/format';
 import {
   deleteScreenshot,
@@ -35,6 +36,7 @@ function sourceLabel(source: string): string {
 }
 
 export default function GameDetail() {
+  const t = useT();
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
   const games = useLibrary((s) => s.games);
@@ -109,10 +111,10 @@ export default function GameDetail() {
   if (!game) {
     return (
       <div>
-        <h1>Game not found</h1>
-        <p className="sub">This game is not in the library. Go back and run a scan.</p>
+        <h1>{t('Game not found')}</h1>
+        <p className="sub">{t('This game is not in the library. Go back and run a scan.')}</p>
         <Link className="btn" to="/">
-          Back to library
+          {t('Back to library')}
         </Link>
       </div>
     );
@@ -132,11 +134,11 @@ export default function GameDetail() {
     setRefreshing(false);
     setAchVersion((v) => v + 1);
     if (!report) {
-      setRefreshMsg('Could not refresh data.');
+      setRefreshMsg(t('Could not refresh data.'));
     } else if (report.errors.length > 0) {
-      setRefreshMsg(`Some data could not load: ${report.errors[0]}`);
+      setRefreshMsg(`${t('Some data could not load')}: ${report.errors[0]}`);
     } else {
-      setRefreshMsg('Data updated.');
+      setRefreshMsg(t('Data updated.'));
     }
   }
 
@@ -171,7 +173,7 @@ export default function GameDetail() {
       await setGameCover(game.id, option.url, option.source);
       setCoverOptions(null);
       await refresh();
-      setCoverMsg(`Cover set from ${option.source}.`);
+      setCoverMsg(`${t('Cover set from')} ${option.source}.`);
     } catch (e) {
       setCoverMsg(String(e));
     }
@@ -193,7 +195,7 @@ export default function GameDetail() {
     setShotMsg(null);
     try {
       const path = await takeScreenshot(game.id);
-      setShotMsg(`Screenshot saved: ${path}`);
+      setShotMsg(`${t('Screenshot saved')}: ${path}`);
       await reloadShots();
     } catch (e) {
       setShotMsg(String(e));
@@ -220,7 +222,7 @@ export default function GameDetail() {
       await setGameCover(game.id, null, null);
       setCoverOptions(null);
       await refresh();
-      setCoverMsg('Cover reset to the default source.');
+      setCoverMsg(t('Cover reset to the default source.'));
     } catch (e) {
       setCoverMsg(String(e));
     }
@@ -239,7 +241,7 @@ export default function GameDetail() {
   return (
     <div>
       <Link className="btn ghost small" to="/">
-        Back to library
+        {t('Back to library')}
       </Link>
       <div className="row" style={{ alignItems: 'flex-start', gap: 24, marginTop: 16, flexWrap: 'wrap' }}>
         <div className="card" style={{ width: 220, flex: '0 0 auto' }}>
@@ -257,8 +259,8 @@ export default function GameDetail() {
             <span className="store">{game.store}</span>
             <button
               className={'star' + (game.favourite ? ' on' : '')}
-              title={game.favourite ? 'Remove from favourites' : 'Add to favourites'}
-              aria-label={game.favourite ? 'Remove from favourites' : 'Add to favourites'}
+              title={t(game.favourite ? 'Remove from favourites' : 'Add to favourites')}
+              aria-label={t(game.favourite ? 'Remove from favourites' : 'Add to favourites')}
               onClick={() => void toggleFavourite(game.id, !game.favourite)}
             >
               {game.favourite ? '★' : '☆'}
@@ -268,32 +270,32 @@ export default function GameDetail() {
         <div style={{ flex: 1, minWidth: 280 }}>
           <h1>{game.name}</h1>
           <p className="sub">
-            Source: {game.store}
-            {game.hidden && ' - hidden from the library'}
-            {m?.cover_source && ` - cover from ${m.cover_source}`}
+            {t('Source:')} {game.store}
+            {game.hidden && ` - ${t('hidden from the library')}`}
+            {m?.cover_source && ` - ${t('cover from')} ${m.cover_source}`}
           </p>
           <div className="row" style={{ flexWrap: 'wrap' }}>
             <button className="btn primary" onClick={() => void onPlay()}>
-              Play
+              {t('Play')}
             </button>
             <button className="btn" onClick={() => void toggleFavourite(game.id, !game.favourite)}>
-              {game.favourite ? '★ Favourite' : '☆ Favourite'}
+              {game.favourite ? `★ ${t('Favourite')}` : `☆ ${t('Favourite')}`}
             </button>
             <button className="btn" onClick={() => void toggleHidden(game.id, !game.hidden)}>
-              {game.hidden ? 'Unhide game' : 'Hide game'}
+              {t(game.hidden ? 'Unhide game' : 'Hide game')}
             </button>
             <button className="btn" disabled={refreshing} onClick={() => void onRefresh()}>
-              {refreshing ? 'Refreshing...' : 'Refresh data'}
+              {refreshing ? t('Refreshing...') : t('Refresh data')}
             </button>
             <button className="btn" disabled={coverBusy} onClick={() => void onFixCover()}>
-              {coverBusy ? 'Working...' : 'Fix cover'}
+              {coverBusy ? t('Working...') : t('Fix cover')}
             </button>
             <button className="btn" disabled={shotBusy} onClick={() => void onTakeShot()} title="Capture the screen and save it to Moss">
-              {shotBusy ? 'Capturing...' : 'Take screenshot'}
+              {shotBusy ? t('Capturing...') : t('Take screenshot')}
             </button>
             {m?.cover_source && (
               <button className="btn" disabled={coverBusy} onClick={() => void onResetCover()}>
-                Use default cover
+                {t('Use default cover')}
               </button>
             )}
           </div>
@@ -315,9 +317,9 @@ export default function GameDetail() {
           {coverOptions && coverOptions.length > 0 && (
             <div className="panel pad" style={{ marginTop: 12 }}>
               <div className="spread">
-                <b>Pick a cover</b>
+                <b>{t('Pick a cover')}</b>
                 <button className="btn small" onClick={() => setCoverOptions(null)}>
-                  Close
+                  {t('Close')}
                 </button>
               </div>
               <div className="cover-picker">
@@ -325,7 +327,7 @@ export default function GameDetail() {
                   <button
                     key={o.url}
                     className="cover-option"
-                    title={`Use cover from ${o.source}`}
+                    title={`${t('Use cover from')} ${o.source}`}
                     disabled={coverBusy}
                     onClick={() => void onPickCover(o)}
                   >
@@ -342,20 +344,20 @@ export default function GameDetail() {
                 ))}
               </div>
               <p className="note" style={{ marginBottom: 0 }}>
-                Click a cover to use it. Covers come from SteamGridDB and IGDB.
+                {t('Click a cover to use it. Covers come from SteamGridDB and IGDB.')}
               </p>
             </div>
           )}
 
           <div className="tabs">
             <button className={'tab' + (tab === 'overview' ? ' on' : '')} onClick={() => setTab('overview')}>
-              Overview
+              {t('Overview')}
             </button>
             <button
               className={'tab' + (tab === 'achievements' ? ' on' : '')}
               onClick={() => setTab('achievements')}
             >
-              Achievements{totalCount > 0 ? ` (${unlockedCount}/${totalCount})` : ''}
+              {t('Achievements')}{totalCount > 0 ? ` (${unlockedCount}/${totalCount})` : ''}
             </button>
           </div>
 
@@ -363,11 +365,11 @@ export default function GameDetail() {
             <>
               <div className="panel pad" style={{ marginTop: 12 }}>
                 <div className="field">
-                  <label>Play time</label>
+                  <label>{t('Play time')}</label>
                   <span>{formatDuration(game.play_seconds)}</span>
                 </div>
                 <div className="field">
-                  <label>Last played</label>
+                  <label>{t('Last played')}</label>
                   <span>{formatDate(game.last_played)}</span>
                 </div>
                 <div className="field">
@@ -382,15 +384,15 @@ export default function GameDetail() {
                         <div className="hint">Source: HowLongToBeat</div>
                       </>
                     ) : m?.hltb_checked ? (
-                      'No data on HowLongToBeat'
+                      t('No data on HowLongToBeat')
                     ) : (
-                      'Not loaded yet'
+                      t('Not loaded yet')
                     )}
                   </span>
                 </div>
                 {game.store === 'steam' && (
                   <div className="field">
-                    <label>SteamDB stats</label>
+                    <label>{t('SteamDB stats')}</label>
                     <span style={{ maxWidth: '65%', textAlign: 'right' }}>
                       {stats ? (
                         <>
@@ -426,52 +428,52 @@ export default function GameDetail() {
                           </div>
                         </>
                       ) : m?.stats_checked ? (
-                        'No data'
+                        t('No data')
                       ) : (
-                        'Not loaded yet'
+                        t('Not loaded yet')
                       )}
                     </span>
                   </div>
                 )}
                 <div className="field">
-                  <label>Achievements</label>
+                  <label>{t('Achievements')}</label>
                   <span style={{ maxWidth: '65%', textAlign: 'right' }}>
                     {!ach || ach.game_id !== game.id
                       ? achLoading
-                        ? 'Loading...'
-                        : 'Not loaded yet'
+                        ? t('Loading...')
+                        : t('Not loaded yet')
                       : !ach.supported
-                        ? 'Not available for this source'
+                        ? t('Not available for this source')
                         : sync && sync.total > 0
-                          ? `${sync.unlocked} / ${sync.total} unlocked`
+                          ? `${sync.unlocked} / ${sync.total} ${t('unlocked')}`
                           : sync?.status === 'none'
                             ? game.store === 'emulator'
-                              ? 'No RetroAchievements for this ROM'
-                              : 'No Steam achievements'
+                              ? t('No RetroAchievements for this ROM')
+                              : t('No Steam achievements')
                             : !ach.has_key
                               ? game.store === 'emulator'
-                                ? 'Add RetroAchievements details in Settings'
-                                : 'Not loaded yet'
-                              : 'No achievements loaded yet'}
+                                ? t('Add RetroAchievements details in Settings')
+                                : t('Not loaded yet')
+                              : t('No achievements loaded yet')}
                     {sync && sync.total > 0 && (
-                      <div className="hint">Source: {sourceLabel(sync.source)}</div>
+                      <div className="hint">{t('Source:')} {t(sourceLabel(sync.source))}</div>
                     )}
                   </span>
                 </div>
                 <div className="field">
-                  <label>App ID</label>
+                  <label>{t('App ID')}</label>
                   <span>
                     <code>{game.app_id}</code>
                   </span>
                 </div>
                 <div className="field">
-                  <label>Install folder</label>
+                  <label>{t('Install folder')}</label>
                   <span style={{ maxWidth: '60%', overflowWrap: 'anywhere', textAlign: 'right' }}>
-                    {game.install_dir || 'Not reported by the source'}
+                    {game.install_dir || t('Not reported by the source')}
                   </span>
                 </div>
                 <div className="field">
-                  <label>Launch command</label>
+                  <label>{t('Launch command')}</label>
                   <span style={{ maxWidth: '60%', overflowWrap: 'anywhere', textAlign: 'right' }}>
                     <code>{game.launch_cmd}</code>
                   </span>
@@ -483,10 +485,10 @@ export default function GameDetail() {
                 own screens.
               </p>
               <div className="panel pad" style={{ marginTop: 12 }}>
-                <h2>Player history</h2>
+                <h2>{t('Player history')}</h2>
                 {history.length === 0 ? (
                   <p className="note" style={{ margin: 0 }}>
-                    No player history yet. Run Refresh data while online to save the current Steam player count.
+                    {t('No player history yet. Run Refresh data while online to save the current Steam player count.')}
                   </p>
                 ) : (
                   <>
@@ -497,7 +499,7 @@ export default function GameDetail() {
                         .map((p, i) => (
                           <div className="item" key={`${p.at}-${i}`}>
                             <span>{new Date(p.at * 1000).toLocaleString()}</span>
-                            <b>{num(p.players)} playing</b>
+                            <b>{num(p.players)} {t('playing')}</b>
                           </div>
                         ))}
                     </div>
@@ -510,15 +512,15 @@ export default function GameDetail() {
               </div>
               <div className="panel pad" style={{ marginTop: 12 }}>
                 <div className="spread">
-                  <h2 style={{ margin: 0 }}>Screenshots</h2>
+                  <h2 style={{ margin: 0 }}>{t('Screenshots')}</h2>
                   <button className="btn small" disabled={shotBusy} onClick={() => void onTakeShot()}>
-                    {shotBusy ? 'Capturing...' : 'Take screenshot'}
+                    {shotBusy ? t('Capturing...') : t('Take screenshot')}
                   </button>
                 </div>
                 {shotMsg && <p className="note">{shotMsg}</p>}
                 {shots.length === 0 ? (
                   <p className="note" style={{ marginBottom: 0 }}>
-                    No screenshots yet. Press Take screenshot to capture the current screen.
+                    {t('No screenshots yet. Press Take screenshot to capture the current screen.')}
                   </p>
                 ) : (
                   <div className="shot-grid">
@@ -528,7 +530,7 @@ export default function GameDetail() {
                         <div className="row" style={{ justifyContent: 'space-between' }}>
                           <small>{new Date(s.created_at * 1000).toLocaleString()}</small>
                           <button className="btn small" onClick={() => void onDeleteShot(s.name)}>
-                            Delete
+                            {t('Delete')}
                           </button>
                         </div>
                       </div>
@@ -548,7 +550,7 @@ export default function GameDetail() {
                 <>
                   {!ach.supported && (
                     <>
-                      <h2>Achievements are not available for this source</h2>
+                      <h2>{t('Achievements are not available for this source')}</h2>
                       <p className="note" style={{ marginTop: 0 }}>
                         Moss shows real achievements for Steam games and for emulator ROMs through
                         RetroAchievements. {game.name} is a {game.store} game. Moss does not show made-up
@@ -561,7 +563,7 @@ export default function GameDetail() {
                     <>
                       {game.store === 'emulator' && !ach.has_key ? (
                         <>
-                          <h2>RetroAchievements is not set up</h2>
+                          <h2>{t('RetroAchievements is not set up')}</h2>
                           <p className="note" style={{ marginTop: 0 }}>
                             Add your RetroAchievements user name and Web API key in Settings, then press
                             Refresh data. Moss matches the ROM title to a RetroAchievements game.
@@ -569,14 +571,14 @@ export default function GameDetail() {
                         </>
                       ) : sync?.status === 'error' ? (
                         <>
-                          <h2>Could not load achievements</h2>
+                          <h2>{t('Could not load achievements')}</h2>
                           <p className="note" style={{ marginTop: 0 }}>
                             {sync.message || 'The achievement service returned an error.'}
                           </p>
                         </>
                       ) : sync?.status === 'none' ? (
                         <>
-                          <h2>{game.store === 'emulator' ? 'No RetroAchievements found' : 'No Steam achievements'}</h2>
+                          <h2>{t(game.store === 'emulator' ? 'No RetroAchievements found' : 'No Steam achievements')}</h2>
                           <p className="note" style={{ marginTop: 0 }}>
                             {game.store === 'emulator'
                               ? 'RetroAchievements has no game match for this ROM title, or that game has no achievements. Moss saved no data for it.'
@@ -585,7 +587,7 @@ export default function GameDetail() {
                         </>
                       ) : game.store === 'emulator' ? (
                         <>
-                          <h2>No achievements loaded yet</h2>
+                          <h2>{t('No achievements loaded yet')}</h2>
                           <p className="note" style={{ marginTop: 0 }}>
                             Press Refresh data to look up this ROM on RetroAchievements. The ROM title must
                             match a RetroAchievements game. No data appears if there is no match.
@@ -593,7 +595,7 @@ export default function GameDetail() {
                         </>
                       ) : (
                         <>
-                          <h2>No achievements loaded yet</h2>
+                          <h2>{t('No achievements loaded yet')}</h2>
                           <p className="note" style={{ marginTop: 0 }}>
                             Moss found no local Steam achievement cache for this game. Start Steam and launch the
                             game once, or add a Steam Web API key in Settings to sync online.
@@ -602,7 +604,7 @@ export default function GameDetail() {
                       )}
                       {!(game.store === 'emulator' && !ach.has_key) && (
                         <Link className="btn" to="/settings">
-                          Open Settings
+                          {t('common.openSettings')}
                         </Link>
                       )}
                     </>
@@ -612,13 +614,13 @@ export default function GameDetail() {
                     <>
                       <div className="ach-head">
                         <div>
-                          <b>{sync.unlocked}</b> of <b>{sync.total}</b> unlocked
-                          <div className="hint">{pct(sync.unlocked, sync.total)}% complete</div>
+                          <b>{sync.unlocked}</b> {t('of')} <b>{sync.total}</b> {t('unlocked')}
+                          <div className="hint">{pct(sync.unlocked, sync.total)}% {t('complete')}</div>
                         </div>
                         <div className="ach-source">
-                          Source: {sourceLabel(sync.source)}
+                          {t('Source:')} {t(sourceLabel(sync.source))}
                           <br />
-                          Sync: {formatDate(sync.fetched_at)}
+                          {t('Sync:')} {formatDate(sync.fetched_at)}
                         </div>
                       </div>
                       <div className="progress" aria-label="Achievement progress">
@@ -630,29 +632,29 @@ export default function GameDetail() {
                           className={'chip' + (achFilter === 'all' ? ' on' : '')}
                           onClick={() => setAchFilter('all')}
                         >
-                          All ({totalCount})
+                          {t('All')} ({totalCount})
                         </button>
                         <button
                           className={'chip' + (achFilter === 'unlocked' ? ' on' : '')}
                           onClick={() => setAchFilter('unlocked')}
                         >
-                          Unlocked ({unlockedCount})
+                          {t('Unlocked')} ({unlockedCount})
                         </button>
                         <button
                           className={'chip' + (achFilter === 'locked' ? ' on' : '')}
                           onClick={() => setAchFilter('locked')}
                         >
-                          Locked ({totalCount - unlockedCount})
+                          {t('Locked')} ({totalCount - unlockedCount})
                         </button>
                       </div>
 
                       <div className="ach-list">
                         {filteredAch.length === 0 ? (
-                          <p className="note">No achievements in this filter.</p>
+                          <p className="note">{t('No achievements in this filter.')}</p>
                         ) : (
                           filteredAch.map((a) => {
                             const icon = achIcon(a);
-                            const desc = a.hidden && !a.unlocked ? 'Hidden achievement' : a.description;
+                            const desc = a.hidden && !a.unlocked ? t('Hidden achievement') : a.description;
                             return (
                               <div key={a.apiname} className={'ach-row' + (a.unlocked ? ' unlocked' : ' locked')}>
                                 {icon ? (
@@ -674,10 +676,10 @@ export default function GameDetail() {
                                 </div>
                                 <div className="ach-meta">
                                   {a.global_percent != null && (
-                                    <span>{Math.round(a.global_percent)}% of players</span>
+                                    <span>{Math.round(a.global_percent)}% {t('percent of players')}</span>
                                   )}
                                   <span className={a.unlocked ? 'ach-yes' : 'ach-no'}>
-                                    {a.unlocked ? `Unlocked ${formatDate(a.unlocked_at)}` : 'Locked'}
+                                    {a.unlocked ? `${t('Unlocked')} ${formatDate(a.unlocked_at)}` : t('Locked')}
                                   </span>
                                 </div>
                               </div>
