@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSettings } from '../stores/settings';
 import { useLibrary } from '../stores/library';
 import { useT } from '../lib/i18n';
+import { useSpatialNav } from '../lib/nav';
 import {
   checkForUpdate,
   clearDataKeys,
@@ -21,6 +22,7 @@ const presets = ['#ffffff', '#9aa0a6', '#ff5c5c', '#ff9f43', '#ffd84d', '#58d68d
 
 export default function Settings() {
   const t = useT();
+  useSpatialNav();
   const settings = useSettings((s) => s.settings);
   const update = useSettings((s) => s.update);
   const bgUrl = useSettings((s) => s.bgUrl);
@@ -304,7 +306,17 @@ export default function Settings() {
         </p>
         <div className="bg-row">
           <div className={'bg-preview' + (bgUrl ? ' has-img' : '')}>
-            {bgUrl ? <img src={bgUrl} alt="" /> : <span>{t('No background image')}</span>}
+            {bgUrl ? (
+              <div className="bg-preview-scene" aria-label={t('Preview')}>
+                <div className="bg-preview-img" style={{ backgroundImage: `url("${bgUrl}")` }} />
+                <div className="bg-preview-dim" />
+                <div className="bg-preview-glass">
+                  <span>{t('Preview')}</span>
+                </div>
+              </div>
+            ) : (
+              <span>{t('No background image')}</span>
+            )}
           </div>
           <div className="bg-info">
             <div className="bg-path" title={settings.bg_image}>
@@ -362,6 +374,19 @@ export default function Settings() {
             />
             <span>{settings.bg_dim}%</span>
           </div>
+        </div>
+
+        <div className="field">
+          <div>
+            <label>{t('Game page backdrop')}</label>
+            <div className="hint">{t('Show the cover of the game as a soft backdrop on its page.')}</div>
+          </div>
+          <input
+            type="checkbox"
+            checked={settings.game_bg}
+            onChange={(e) => void update({ game_bg: e.target.checked })}
+            aria-label={t('Game page backdrop')}
+          />
         </div>
       </div>
 
