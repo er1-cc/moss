@@ -17,10 +17,26 @@ export interface Game {
 export interface Settings {
   theme: string;
   accent: string;
-  blur: boolean;
   density: 'comfortable' | 'compact';
   onboarded: boolean;
   language: string;
+  bg_image: string;
+  bg_blur: number;
+  bg_dim: number;
+  glass_blur: number;
+  glass_opacity: number;
+}
+
+export interface ImageEntry {
+  name: string;
+  path: string;
+}
+
+export interface ImageBrowser {
+  path: string;
+  parent: string | null;
+  dirs: ImageEntry[];
+  images: ImageEntry[];
 }
 
 export interface RecapTop {
