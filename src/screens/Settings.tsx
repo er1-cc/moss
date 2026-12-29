@@ -129,7 +129,7 @@ export default function Settings() {
       <p className="sub">{t('settings.sub')}</p>
 
       <div className="panel pad" style={{ marginBottom: 16 }}>
-        <h2>Appearance</h2>
+        <h2>{t('settings.appearance')}</h2>
 
         <div className="field">
           <div>
@@ -158,7 +158,7 @@ export default function Settings() {
                     .catch((e) => setThemeMsg(String(e)));
                 }}
               >
-                Open themes folder
+                {t('Open themes folder')}
               </button>
               <button
                 className="btn small"
@@ -175,7 +175,7 @@ export default function Settings() {
                     .catch((e) => setThemeMsg(String(e)));
                 }}
               >
-                Reload theme files
+                {t('Reload theme files')}
               </button>
             </div>
             <div className="hint" style={{ marginTop: 8 }}>
@@ -228,14 +228,14 @@ export default function Settings() {
               className="btn small"
               onClick={() => void update({ accent: '#ffffff', theme: 'mono' })}
             >
-              Reset to black and white
+              {t('Reset to black and white')}
             </button>
           </div>
         </div>
 
         <div className="field">
           <div>
-            <label>Frosted glass blur</label>
+            <label>{t('Frosted glass blur')}</label>
             <div className="hint">Blur panels behind the glass effect.</div>
           </div>
           <input
@@ -246,26 +246,26 @@ export default function Settings() {
         </div>
 
         <div className="field">
-          <label>Density</label>
+          <label>{t('Density')}</label>
           <select
             value={settings.density}
             onChange={(e) => void update({ density: e.target.value as 'comfortable' | 'compact' })}
           >
-            <option value="comfortable">Comfortable</option>
-            <option value="compact">Compact</option>
+            <option value="comfortable">{t('Comfortable')}</option>
+            <option value="compact">{t('Compact')}</option>
           </select>
         </div>
       </div>
 
       <div className="panel pad" style={{ marginBottom: 16 }}>
         <div className="spread">
-          <h2 style={{ margin: 0 }}>Library scan</h2>
+          <h2 style={{ margin: 0 }}>{t('Library scan')}</h2>
           <div className="row">
             <button className="btn" disabled={syncing} onClick={() => void refreshData(true)}>
-              {syncing ? 'Refreshing data...' : 'Refresh data'}
+              {syncing ? t('Refreshing data...') : t('common.refresh')}
             </button>
             <button className="btn" disabled={scanning} onClick={() => void scan()}>
-              {scanning ? 'Scanning...' : 'Rescan'}
+              {scanning ? t('common.scanning') : t('common.rescan')}
             </button>
           </div>
         </div>
@@ -292,7 +292,7 @@ export default function Settings() {
       </div>
 
       <div className="panel pad" style={{ marginBottom: 16 }}>
-        <h2>Data and API</h2>
+        <h2>{t('settings.data')}</h2>
         <p className="note" style={{ marginTop: 0 }}>
           HowLongToBeat times and Steam chart stats need no key. A Steam Web API key lets Moss refresh
           achievements online. SteamGridDB and IGDB keys load cover art for more games.
@@ -428,10 +428,10 @@ export default function Settings() {
 
             <div className="row" style={{ marginTop: 14, flexWrap: 'wrap' }}>
               <button className="btn primary" disabled={saving} onClick={() => void onSaveKeys()}>
-                {saving ? 'Saving...' : 'Save keys'}
+                {saving ? t('Saving...') : t('settings.saveKeys')}
               </button>
               <button className="btn" disabled={saving} onClick={() => void onClearKeys()}>
-                Clear saved keys
+                {t('settings.clearKeys')}
               </button>
             </div>
             <p className="note" style={{ marginTop: 10, marginBottom: 0 }}>
@@ -450,7 +450,7 @@ export default function Settings() {
 
       <div className="panel pad" style={{ marginBottom: 16 }}>
         <div className="spread">
-          <h2 style={{ margin: 0 }}>Plugins</h2>
+          <h2 style={{ margin: 0 }}>{t('settings.plugins')}</h2>
           <button
             className="btn small"
             onClick={() => {
@@ -459,7 +459,7 @@ export default function Settings() {
                 .catch((e) => setPluginMsg(String(e)));
             }}
           >
-            Open plugins folder
+            {t('Open plugins folder')}
           </button>
         </div>
         <p className="note" style={{ marginTop: 8 }}>
@@ -491,7 +491,7 @@ export default function Settings() {
                         .catch((err) => setPluginMsg(String(err)));
                     }}
                   />
-                  Enabled
+                  {t('Enabled')}
                 </label>
               </div>
             ))}
@@ -502,7 +502,7 @@ export default function Settings() {
 
       <div className="panel pad" style={{ marginBottom: 16 }}>
         <div className="spread">
-          <h2 style={{ margin: 0 }}>Updates</h2>
+          <h2 style={{ margin: 0 }}>{t('settings.updates')}</h2>
           <button
             className="btn"
             disabled={updateBusy}
@@ -515,7 +515,7 @@ export default function Settings() {
                 .finally(() => setUpdateBusy(false));
             }}
           >
-            {updateBusy ? 'Checking...' : 'Check for updates'}
+            {updateBusy ? t('Checking...') : t('settings.checkUpdates')}
           </button>
         </div>
         {updateMsg && <p className="note">{updateMsg}</p>}
@@ -541,7 +541,7 @@ export default function Settings() {
                       .finally(() => setUpdateBusy(false));
                   }}
                 >
-                  {updateBusy ? 'Installing...' : 'Download and install update'}
+                  {updateBusy ? t('Installing...') : t('settings.installUpdate')}
                 </button>
                 {updateInfo.url && (
                   <a href={updateInfo.url} target="_blank" rel="noreferrer" className="btn small">
@@ -562,7 +562,7 @@ export default function Settings() {
       </div>
 
       <div className="panel pad">
-        <h2>About</h2>
+        <h2>{t('settings.about')}</h2>
         <p className="note" style={{ margin: 0 }}>
           Moss v0.1.0 - MIT License - Tauri 2 + React. Phases 1 to 4 are in: library, real game data,
           Proton tools, overlay, performance profiles, save backups, cloud sync with rclone, emulator ROMs,
