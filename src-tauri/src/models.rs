@@ -38,10 +38,14 @@ impl Game {
 pub struct Settings {
     pub theme: String,
     pub accent: String,
-    pub blur: bool,
     pub density: String,
     pub onboarded: bool,
     pub language: String,
+    pub bg_image: String,
+    pub bg_blur: i64,
+    pub bg_dim: i64,
+    pub glass_blur: i64,
+    pub glass_opacity: i64,
 }
 
 impl Default for Settings {
@@ -49,10 +53,14 @@ impl Default for Settings {
         Self {
             theme: "mono".to_string(),
             accent: "#ffffff".to_string(),
-            blur: true,
             density: "comfortable".to_string(),
             onboarded: false,
             language: "en".to_string(),
+            bg_image: String::new(),
+            bg_blur: 12,
+            bg_dim: 45,
+            glass_blur: 22,
+            glass_opacity: 70,
         }
     }
 }
