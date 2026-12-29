@@ -7,6 +7,8 @@ mod recap;
 mod services;
 mod sources;
 mod state;
+mod store_search;
+mod store_install;
 mod vpad;
 
 pub fn run_vpad(args: &[String]) -> i32 {
@@ -52,6 +54,9 @@ pub fn run() {
             commands::save_settings,
             commands::get_recap,
             recap::get_recap_ext,
+            store_search::search_store_games,
+            store_install::get_store_tools,
+            store_install::install_store_game,
             commands::get_game_meta,
             commands::refresh_library_data,
             commands::refresh_game_data,
