@@ -326,6 +326,12 @@ export interface StoreToolsStatus {
   heroic: boolean;
 }
 
+export interface StoreMatch {
+  store: string;
+  id: string;
+  title: string;
+}
+
 export interface StoreSearchResult {
   id: string;
   title: string;
@@ -344,4 +350,5 @@ export interface StoreSearchResult {
   hltb_url: string | null;
   owned: boolean;
   source: string;
+  store_matches: StoreMatch[];
 }
