@@ -1,5 +1,6 @@
 use crate::db;
 use crate::models::{Game, StoreToolsStatus};
+use serde::{Deserialize, Serialize};
 use crate::services::{best_name_match, normalize_name};
 use crate::sources;
 use crate::state::AppState;
@@ -137,6 +138,15 @@ pub struct OwnedLibrary {
     pub epic: Vec<(String, String)>,
     pub gog: Vec<(String, String)>,
     pub amazon: Vec<(String, String)>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct StoreLibraryInfo {
+    pub epic: usize,
+    pub gog: usize,
+    pub amazon: usize,
+    pub errors: Vec<String>,
+    pub updated_at: i64,
 }
 
 #[tauri::command]
@@ -307,18 +317,26 @@ fn collect_cached(root: &Path, rels: &[&str]) -> Vec<(String, String)> {
     out
 }
 
-fn run_json_list(bin: &Path, args: &[&str], envs: &[(String, String)]) -> Vec<(String, String)> {
+fn run_json_list(bin: &Path, args: &[&str], envs: &[(String, String)]) -> Result<Vec<(String, String)>, String> {
     let mut cmd = command_base(bin);
     cmd.args(args);
     for (k, v) in envs {
         cmd.env(k, v);
     }
-    match cmd.output() {
-        Ok(out) if out.status.success() => {
-            parse_games_json(&String::from_utf8_lossy(&out.stdout))
-        }
-        _ => Vec::new(),
+    let out = cmd.output().map_err(|e| format!("could not start tool: {}", e))?;
+    if !out.status.success() {
+        let summary = summarize_error(&output_text(&out));
+        return Err(if summary.is_empty() {
+            format!("exit code {}", out.status.code().unwrap_or(-1))
+        } else {
+            summary
+        });
     }
+    let games = parse_games_json(&String::from_utf8_lossy(&out.stdout));
+    if games.is_empty() {
+        return Err("the tool returned no games".to_string());
+    }
+    Ok(games)
 }
 
 fn merge_games(out: &mut Vec<(String, String)>, items: Vec<(String, String)>) {
@@ -329,10 +347,104 @@ fn merge_games(out: &mut Vec<(String, String)>, items: Vec<(String, String)>) {
     }
 }
 
-/// Owned games from the Heroic libraries: Epic (Legendary), GOG and Amazon (Nile).
-pub fn owned_library() -> OwnedLibrary {
+fn moss_data_dir() -> PathBuf {
+    dirs::data_dir()
+        .unwrap_or_else(|| PathBuf::from("."))
+        .join("moss")
+}
+
+pub fn owned_snapshot_path() -> PathBuf {
+    moss_data_dir().join("store_owned.json")
+}
+
+fn snapshot_rows(items: &[(String, String)]) -> Vec<Value> {
+    items
+        .iter()
+        .map(|(id, title)| json!({ "id": id, "title": title }))
+        .collect()
+}
+
+/// Save the owned store libraries as JSON so search does not need to call a tool each time.
+pub fn snapshot_json(lib: &OwnedLibrary) -> String {
+    json!({
+        "epic": snapshot_rows(&lib.epic),
+        "gog": snapshot_rows(&lib.gog),
+        "amazon": snapshot_rows(&lib.amazon),
+    })
+    .to_string()
+}
+
+fn parse_snapshot_rows(v: Option<&Value>) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    if let Some(arr) = v.and_then(|x| x.as_array()) {
+        for item in arr {
+            let id = item.get("id").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+            let title = item.get("title").and_then(|x| x.as_str()).unwrap_or("").trim().to_string();
+            if id.is_empty() || title.is_empty() {
+                continue;
+            }
+            if !out.iter().any(|(i, _)| i == &id) {
+                out.push((id, title));
+            }
+        }
+    }
+    out
+}
+
+pub fn parse_snapshot(raw: &str) -> Option<OwnedLibrary> {
+    let v: Value = serde_json::from_str(raw).ok()?;
+    Some(OwnedLibrary {
+        epic: parse_snapshot_rows(v.get("epic")),
+        gog: parse_snapshot_rows(v.get("gog")),
+        amazon: parse_snapshot_rows(v.get("amazon")),
+    })
+}
+
+/// Read the last saved store libraries from the Moss data folder.
+pub fn stored_owned_library() -> Option<OwnedLibrary> {
+    fs::read_to_string(owned_snapshot_path())
+        .ok()
+        .and_then(|raw| parse_snapshot(&raw))
+}
+
+fn short_error(msg: &str) -> String {
+    let flat: String = msg.split_whitespace().collect::<Vec<_>>().join(" ");
+    if flat.chars().count() > 140 {
+        format!("{}...", flat.chars().take(140).collect::<String>())
+    } else {
+        flat
+    }
+}
+
+fn has_cached_file(root: Option<&PathBuf>, rels: &[&str]) -> bool {
+    match root {
+        Some(root) => rels.iter().any(|rel| root.join(rel).is_file()),
+        None => false,
+    }
+}
+
+/// Read the owned games from the Heroic libraries: cached files first, then the store tools.
+/// The store tools run only when `ask_tools` is true (Refresh) or when no library file exists.
+/// Returns the games per store and a list of short tool errors.
+pub fn collect_owned_library(ask_tools: bool) -> (OwnedLibrary, Vec<String>) {
     let ctx = StoreContext::discover();
     let mut lib = OwnedLibrary::default();
+    let mut errors: Vec<String> = Vec::new();
+    let epic_files = [
+        "store_cache/legendary_library.json",
+        "store_cache/epic_library.json",
+        "legendaryConfig/legendary/installed.json",
+        "store/epic/installed.json",
+        "epic_store/installed.json",
+    ];
+    let amazon_files = [
+        "store_cache/nile_library.json",
+        "store_cache/amazon_library.json",
+        "nile_config/nile/installed.json",
+        "nile_store/installed.json",
+        "store/nile/installed.json",
+        "store/amazon/installed.json",
+    ];
 
     if let Some(root) = &ctx.heroic_root {
         merge_games(
@@ -378,22 +490,59 @@ pub fn owned_library() -> OwnedLibrary {
             merge_games(&mut lib.amazon, parse_games_json(&raw));
         }
     }
-    if lib.epic.is_empty() {
+    let ask_epic = ask_tools || !has_cached_file(ctx.heroic_root.as_ref(), &epic_files) && !has_epic_installed_file();
+    if lib.epic.is_empty() && ask_epic {
         if let Some(bin) = &ctx.legendary_bin {
             let envs = envs_for_legendary(&ctx);
-            merge_games(&mut lib.epic, run_json_list(bin, &["list-games", "--json"], &envs));
+            match run_json_list(bin, &["list-games", "--json"], &envs) {
+                Ok(games) => merge_games(&mut lib.epic, games),
+                Err(e) => errors.push(format!("Epic: {}", short_error(&e))),
+            }
         }
     }
-    if lib.amazon.is_empty() {
+    let ask_amazon = ask_tools || !has_cached_file(ctx.heroic_root.as_ref(), &amazon_files) && !has_amazon_cached_file();
+    if lib.amazon.is_empty() && ask_amazon {
         if let Some(bin) = &ctx.nile_bin {
             let envs = nile_envs(&ctx);
-            merge_games(
-                &mut lib.amazon,
-                run_json_list(bin, &["library", "list", "--json"], &envs),
-            );
+            match run_json_list(bin, &["library", "list", "--json"], &envs) {
+                Ok(games) => merge_games(&mut lib.amazon, games),
+                Err(e) => errors.push(format!("Amazon: {}", short_error(&e))),
+            }
         }
     }
-    lib
+    (lib, errors)
+}
+
+fn has_epic_installed_file() -> bool {
+    dirs::home_dir()
+        .map(|h| h.join(".config/legendary/installed.json").is_file())
+        .unwrap_or(false)
+}
+
+fn has_amazon_cached_file() -> bool {
+    dirs::home_dir()
+        .map(|h| h.join(".config/heroic/store_cache/nile_library.json").is_file())
+        .unwrap_or(false)
+}
+
+/// Read the owned games from the Heroic libraries, without error details.
+pub fn owned_library() -> OwnedLibrary {
+    collect_owned_library(false).0
+}
+
+#[tauri::command]
+pub fn refresh_store_libraries() -> StoreLibraryInfo {
+    let (lib, errors) = collect_owned_library(true);
+    let dir = moss_data_dir();
+    let _ = fs::create_dir_all(&dir);
+    let _ = fs::write(owned_snapshot_path(), snapshot_json(&lib));
+    StoreLibraryInfo {
+        epic: lib.epic.len(),
+        gog: lib.gog.len(),
+        amazon: lib.amazon.len(),
+        errors,
+        updated_at: chrono::Utc::now().timestamp(),
+    }
 }
 
 fn pick_match<'a>(query: &str, items: &'a [(String, String)]) -> Option<&'a (String, String)> {
@@ -791,4 +940,58 @@ pub async fn install_store_game(
     tauri::async_runtime::spawn_blocking(move || run_install(&db_path, &store, &title, store_id.as_deref()))
         .await
         .map_err(|e| format!("Install task failed: {}", e))?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_legendary_array() {
+        let raw = r#"[{"app_name":"Sugar","title":"A Short Hike"},{"app_name":"Umbrella","title":"Control"}]"#;
+        let games = parse_games_json(raw);
+        assert_eq!(games.len(), 2);
+        assert_eq!(games[0], ("Sugar".to_string(), "A Short Hike".to_string()));
+    }
+
+    #[test]
+    fn parses_wrapped_object_and_dedupes() {
+        let raw = r#"{"installed":[{"app_name":"A","title":"Game A"},{"app_name":"A","title":"Game A"},{"app_name":"","title":"No id"}]}"#;
+        let games = parse_games_json(raw);
+        assert_eq!(games, vec![("A".to_string(), "Game A".to_string())]);
+    }
+
+    #[test]
+    fn parses_nile_product_and_gog_names() {
+        let nile = r#"{"games":[{"id":"amzn1","product":{"id":"amzn1","title":"Nile Game"}}]}"#;
+        let games = parse_games_json(nile);
+        assert_eq!(games, vec![("amzn1".to_string(), "Nile Game".to_string())]);
+        let gog = r#"[{"app_name":"123","title":"GOG Game"}]"#;
+        assert_eq!(parse_games_json(gog), vec![("123".to_string(), "GOG Game".to_string())]);
+        let broken = "not json";
+        assert!(parse_games_json(broken).is_empty());
+    }
+
+    #[test]
+    fn snapshot_round_trip() {
+        let lib = OwnedLibrary {
+            epic: vec![("epic1".to_string(), "Epic Game".to_string())],
+            gog: vec![("gog1".to_string(), "GOG Game".to_string())],
+            amazon: vec![("amz1".to_string(), "Amazon Game".to_string())],
+        };
+        let raw = snapshot_json(&lib);
+        let back = parse_snapshot(&raw).expect("snapshot must parse");
+        assert_eq!(back.epic, lib.epic);
+        assert_eq!(back.gog, lib.gog);
+        assert_eq!(back.amazon, lib.amazon);
+    }
+
+    #[test]
+    fn snapshot_skips_empty_rows() {
+        let raw = r#"{"epic":[{"id":"","title":"x"},{"id":"a","title":""},{"id":"b","title":"Good"}],"gog":[]}"#;
+        let lib = parse_snapshot(raw).unwrap();
+        assert_eq!(lib.epic, vec![("b".to_string(), "Good".to_string())]);
+        assert!(lib.gog.is_empty());
+        assert!(parse_snapshot("nope").is_none());
+    }
 }
