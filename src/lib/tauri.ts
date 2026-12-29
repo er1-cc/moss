@@ -449,9 +449,9 @@ export async function getStoreTools(): Promise<StoreToolsStatus> {
   return invoke<StoreToolsStatus>('get_store_tools');
 }
 
-export async function installStoreGame(store: string, title: string, gogId?: string): Promise<Game> {
+export async function installStoreGame(store: string, title: string, storeId?: string): Promise<Game> {
   if (!inTauri) throw new Error(notInApp);
-  return invoke<Game>('install_store_game', { store, title, gogId: gogId ?? null });
+  return invoke<Game>('install_store_game', { store, title, storeId: storeId ?? null });
 }
 
 export async function listImageFiles(dir?: string): Promise<ImageBrowser> {
