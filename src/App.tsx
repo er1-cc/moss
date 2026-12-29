@@ -22,6 +22,7 @@ export default function App() {
   const load = useSettings((s) => s.load);
   const loaded = useSettings((s) => s.loaded);
   const onboarded = useSettings((s) => s.settings.onboarded);
+  const bgUrl = useSettings((s) => s.bgUrl);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -45,6 +46,12 @@ export default function App() {
 
   return (
     <div className="app">
+      {bgUrl && (
+        <div className="bg" aria-hidden="true">
+          <div className="bg-img" style={{ backgroundImage: `url("${bgUrl}")` }} />
+          <div className="bg-dim" />
+        </div>
+      )}
       <Sidebar />
       <div className="content">
         <TopBar />
