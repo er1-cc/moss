@@ -1,0 +1,199 @@
+import { useEffect, useState } from 'react';
+import { useT } from '../lib/i18n';
+import { getStoreTools, installStoreGame, searchStoreGames } from '../lib/tauri';
+import { useLibrary } from '../stores/library';
+import { formatDuration } from '../lib/format';
+import type { StoreSearchResult, StoreToolsStatus } from '../types';
+
+type InstallStore = 'epic' | 'gog' | 'amazon';
+
+function installStore(r: StoreSearchResult): InstallStore | null {
+  const label = (r.lowest_price_store ?? '').toLowerCase();
+  if (label.includes('epic')) return 'epic';
+  if (label.includes('gog')) return 'gog';
+  if (label.includes('amazon')) return 'amazon';
+  return null;
+}
+
+function priceText(r: StoreSearchResult): string {
+  if (!r.lowest_price) return '-';
+  return `$${r.lowest_price}`;
+}
+
+function ratingText(r: StoreSearchResult): string {
+  if (r.review_text && r.rating != null) {
+    return `${r.review_text} (${Math.round(r.rating)}%)`;
+  }
+  if (r.rating != null) return `${Math.round(r.rating)}%`;
+  return '-';
+}
+
+export default function StoreSearch() {
+  const t = useT();
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<StoreSearchResult[]>([]);
+  const [searched, setSearched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [tools, setTools] = useState<StoreToolsStatus | null>(null);
+  const [installing, setInstalling] = useState<string | null>(null);
+  const [installError, setInstallError] = useState<string | null>(null);
+  const [installMessage, setInstallMessage] = useState<string | null>(null);
+  const refreshLibrary = useLibrary((s) => s.refresh);
+
+  useEffect(() => {
+    let cancelled = false;
+    void getStoreTools()
+      .then((status) => {
+        if (!cancelled) setTools(status);
+      })
+      .catch(() => {
+        if (!cancelled) setTools(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function onInstall(r: StoreSearchResult, store: InstallStore) {
+    if (installing) return;
+    setInstalling(r.id);
+    setInstallError(null);
+    setInstallMessage(null);
+    try {
+      await installStoreGame(store, r.title);
+      setResults((prev) => prev.map((item) => (item.id === r.id ? { ...item, owned: true } : item)));
+      setInstallMessage(t('search.installed'));
+      void refreshLibrary();
+    } catch (err) {
+      setInstallError(String(err));
+    }
+    setInstalling(null);
+  }
+
+  async function onSearch(e?: React.FormEvent) {
+    e?.preventDefault();
+    const q = query.trim();
+    if (q.length < 2 || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const items = await searchStoreGames(q);
+      setResults(items);
+      setSearched(true);
+    } catch (err) {
+      setError(String(err));
+      setResults([]);
+      setSearched(true);
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div>
+      <h1>{t('search.title')}</h1>
+      <p className="sub">{t('search.sub')}</p>
+
+      <form className="panel pad" style={{ marginBottom: 16, display: 'flex', gap: 10, flexWrap: 'wrap' }} onSubmit={(e) => void onSearch(e)}>
+        <input
+          className="inp"
+          style={{ flex: 1, minWidth: 240 }}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t('search.placeholder')}
+          aria-label={t('search.placeholder')}
+        />
+        <button className="btn primary" type="submit" disabled={busy || query.trim().length < 2}>
+          {busy ? t('search.searching') : t('search.button')}
+        </button>
+      </form>
+
+      {error && <p className="error">{error}</p>}
+      {installMessage && <p className="note">{installMessage}</p>}
+      {installError && <p className="error">{installError}</p>}
+      {busy && <div className="panel pad note">{t('search.searching')}</div>}
+      {!busy && searched && results.length === 0 && !error && (
+        <div className="panel pad note">{t('search.noResults')}</div>
+      )}
+
+      <div className="list">
+        {results.map((r) => {
+          const store = installStore(r);
+          const toolReady = store ? (tools ? tools[store] : true) : false;
+          return (
+          <div className="item" key={r.id} style={{ alignItems: 'flex-start' }}>
+            <div style={{ display: 'flex', gap: 12, minWidth: 0, flex: 1 }}>
+              <div className="store-img">
+                <span>{r.title.slice(0, 2).toUpperCase()}</span>
+                {r.image_url && (
+                  <img
+                    src={r.image_url}
+                    alt=""
+                    loading="lazy"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                  />
+                )}
+              </div>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <b>{r.title}</b>
+                {r.summary && (
+                  <p className="note" style={{ margin: '6px 0', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    {r.summary}
+                  </p>
+                )}
+                <div className="chips" style={{ margin: '8px 0' }}>
+                  {r.platforms.map((p) => (
+                    <span className="chip" key={p}>{p}</span>
+                  ))}
+                </div>
+                <small>
+                  {t('search.source')}: {r.source}
+                  {r.release_date ? ` - ${t('search.release')}: ${r.release_date}` : ''}
+                </small>
+                <div style={{ marginTop: 8, display: 'grid', gap: 4, fontSize: 12 }}>
+                  <span>{t('search.reviews')}: {ratingText(r)}{r.review_count != null ? ` (${r.review_count.toLocaleString()})` : ''}</span>
+                  <span>{t('search.lowestPrice')}: {priceText(r)}{r.lowest_price_store ? ` - ${r.lowest_price_store}` : ''}</span>
+                  <span>{t('search.timeToBeat')}: {r.hltb_main_seconds ? formatDuration(r.hltb_main_seconds) : '-'}</span>
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end', flex: '0 0 auto' }}>
+              <span className={'chip' + (r.owned ? ' on' : '')}>{r.owned ? t('search.owned') : t('search.notOwned')}</span>
+              {store && !r.owned && toolReady && (
+                <button
+                  className="btn small primary"
+                  type="button"
+                  disabled={installing !== null}
+                  onClick={() => void onInstall(r, store)}
+                >
+                  {installing === r.id ? t('search.installing') : t('search.install')}
+                </button>
+              )}
+              {store && !r.owned && !toolReady && (
+                <small className="note">{t('search.installNeedsTool')}</small>
+              )}
+              {r.deal_url && (
+                <a className="btn small" href={r.deal_url} target="_blank" rel="noreferrer">
+                  {t('search.deal')}
+                </a>
+              )}
+              {r.store_url && (
+                <a className="btn small" href={r.store_url} target="_blank" rel="noreferrer">
+                  {t('search.storePage')}
+                </a>
+              )}
+              {r.hltb_url && (
+                <a className="btn small" href={r.hltb_url} target="_blank" rel="noreferrer">
+                  {t('search.hltb')}
+                </a>
+              )}
+            </div>
+          </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
