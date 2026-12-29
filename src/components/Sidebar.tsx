@@ -3,6 +3,7 @@ import { useT } from '../lib/i18n';
 
 const links = [
   ['/', 'nav.library'],
+  ['/search', 'nav.search'],
   ['/recap', 'nav.recap'],
   ['/achievements', 'nav.achievements'],
   ['/proton', 'nav.proton'],
