@@ -120,6 +120,16 @@ const en: Dict = {
   'Pictures': 'Pictures',
   'Home': 'Home',
   'No images in this folder.': 'No images in this folder.',
+  'Preview': 'Preview',
+  'Refresh store libraries': 'Refresh store libraries',
+  'Refreshing store libraries...': 'Refreshing store libraries...',
+  'Read your Epic, GOG and Amazon libraries from Heroic again.': 'Read your Epic, GOG and Amazon libraries from Heroic again.',
+  'Store libraries': 'Store libraries',
+  'Owned on': 'Owned on',
+  'Install from': 'Install from',
+  'Game page backdrop': 'Game page backdrop',
+  'Show the cover of the game as a soft backdrop on its page.': 'Show the cover of the game as a soft backdrop on its page.',
+  'Use arrow keys or a gamepad to move. Enter or A to select. Escape or B to go back.': 'Use arrow keys or a gamepad to move. Enter or A to select. Escape or B to go back.',
 };
 
 const de: Dict = {
@@ -240,6 +250,16 @@ const de: Dict = {
   'Pictures': 'Bilder',
   'Home': 'Zuhause',
   'No images in this folder.': 'Keine Bilder in diesem Ordner.',
+  'Preview': 'Vorschau',
+  'Refresh store libraries': 'Store-Bibliotheken aktualisieren',
+  'Refreshing store libraries...': 'Store-Bibliotheken werden gelesen...',
+  'Read your Epic, GOG and Amazon libraries from Heroic again.': 'Epic-, GOG- und Amazon-Bibliotheken erneut aus Heroic lesen.',
+  'Store libraries': 'Store-Bibliotheken',
+  'Owned on': 'Im Besitz auf',
+  'Install from': 'Installieren von',
+  'Game page backdrop': 'Spielseiten-Hintergrund',
+  'Show the cover of the game as a soft backdrop on its page.': 'Das Cover des Spiels weich hinter seiner Seite zeigen.',
+  'Use arrow keys or a gamepad to move. Enter or A to select. Escape or B to go back.': 'Mit Pfeiltasten oder Gamepad bewegen. Enter oder A wählt. Escape oder B geht zurück.',
 
   // German labels for English source strings. A missing key shows the English text.
   'Recap': 'Rückblick',
