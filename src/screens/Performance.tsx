@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import GameSelect from '../components/GameSelect';
+import { useT } from '../lib/i18n';
 import {
   getGameProfile,
   getLaunchPreview,
@@ -10,6 +11,7 @@ import {
 import type { GameProfile, LaunchPreview, ProtonStatus } from '../types';
 
 export default function Performance() {
+  const t = useT();
   const [gameId, setGameId] = useState('');
   const [profile, setProfile] = useState<GameProfile | null>(null);
   const [status, setStatus] = useState<ProtonStatus | null>(null);
@@ -37,7 +39,7 @@ export default function Performance() {
     setError(null);
     try {
       setProfile(await saveGameProfile(profile));
-      setMsg('Performance profile saved.');
+      setMsg(t('Performance profile saved.'));
     } catch (e) {
       setError(String(e));
     }
@@ -55,15 +57,15 @@ export default function Performance() {
 
   return (
     <div>
-      <h1>Performance</h1>
-      <p className="sub">Per-game launch profile. Moss shows the exact command before you launch.</p>
+      <h1>{t('Performance')}</h1>
+      <p className="sub">{t('Per-game launch profile. Moss shows the exact command before you launch.')}</p>
       {error && <p className="error">{error}</p>}
       {msg && <p className="note">{msg}</p>}
 
       <div className="panel pad" style={{ marginBottom: 16 }}>
-        <h2>Profile</h2>
+        <h2>{t('Profile')}</h2>
         <GameSelect value={gameId} onChange={setGameId} />
-        {!profile && gameId === '' && <p className="note">Choose a game to edit its performance profile.</p>}
+        {!profile && gameId === '' && <p className="note">{t('Choose a game to edit its performance profile.')}</p>}
         {profile && (
           <>
             <div className="field">
@@ -82,7 +84,7 @@ export default function Performance() {
             </div>
             <div className="field">
               <div>
-                <label>HDR hint</label>
+                <label>{t('HDR hint')}</label>
                 <div className="hint">Sets DXVK_HDR=1 for games and tools that support it.</div>
               </div>
               <input
@@ -93,7 +95,7 @@ export default function Performance() {
             </div>
             <div className="field">
               <div>
-                <label>FPS cap</label>
+                <label>{t('FPS cap')}</label>
                 <div className="hint">0 means no cap. Sets DXVK_FRAME_RATE and MANGOHUD_FPS_LIMIT.</div>
               </div>
               <input
@@ -107,7 +109,7 @@ export default function Performance() {
             </div>
             <div className="field">
               <div>
-                <label>Extra launch options</label>
+                <label>{t('Extra launch options')}</label>
                 <div className="hint">Text added before the normal launch command, for example environment variables.</div>
               </div>
               <input
@@ -120,16 +122,16 @@ export default function Performance() {
             </div>
             <div className="row" style={{ flexWrap: 'wrap' }}>
               <button className="btn primary" onClick={() => void onSave()}>
-                Save profile
+                {t('Save profile')}
               </button>
               <button className="btn" onClick={() => void onPreview()}>
-                Show launch command
+                {t('Show launch command')}
               </button>
               <Link className="btn" to="/proton">
-                Proton and prefix tools
+                {t('Proton and prefix tools')}
               </Link>
               <Link className="btn" to="/overlay">
-                Overlay settings
+                {t('Overlay settings')}
               </Link>
             </div>
             <p className="note" style={{ marginBottom: 0 }}>
@@ -141,7 +143,7 @@ export default function Performance() {
 
       {preview && (
         <div className="panel pad">
-          <h2>Final launch command</h2>
+          <h2>{t('Final launch command')}</h2>
           <pre className="codeblock">{preview.command}</pre>
           {preview.env.length > 0 && (
             <>
