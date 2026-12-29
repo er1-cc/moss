@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useT } from '../lib/i18n';
-import { getStoreTools, installStoreGame, searchStoreGames } from '../lib/tauri';
+import { getStoreTools, installStoreGame, refreshStoreLibraries, searchStoreGames } from '../lib/tauri';
 import { useLibrary } from '../stores/library';
 import { formatDuration } from '../lib/format';
-import type { StoreSearchResult, StoreToolsStatus } from '../types';
+import { useSpatialNav } from '../lib/nav';
+import type { StoreLibraryInfo, StoreSearchResult, StoreToolsStatus } from '../types';
 
 type InstallStore = 'epic' | 'gog' | 'amazon';
 
@@ -17,13 +18,23 @@ function storeLabel(store: InstallStore): string {
   return 'amazon';
 }
 
-function installStore(r: StoreSearchResult): { store: InstallStore; id: string } | null {
+function storeName(store: string): string {
+  if (store === 'epic') return 'Epic Games';
+  if (store === 'gog') return 'GOG';
+  if (store === 'amazon') return 'Amazon Games';
+  return store;
+}
+
+// All stores where you own the game. The cheapest store comes first.
+function installStores(r: StoreSearchResult): { store: InstallStore; id: string }[] {
   const matches = (r.store_matches ?? []).filter((m) => isInstallStore(m.store));
-  if (matches.length === 0) return null;
   const label = (r.lowest_price_store ?? '').toLowerCase();
-  const best = matches.find((m) => label.includes(storeLabel(m.store as InstallStore)));
-  const pick = best ?? matches[0];
-  return { store: pick.store as InstallStore, id: pick.id };
+  const sorted = [...matches].sort((a, b) => {
+    const aHit = label.includes(storeLabel(a.store as InstallStore)) ? 0 : 1;
+    const bHit = label.includes(storeLabel(b.store as InstallStore)) ? 0 : 1;
+    return aHit - bHit;
+  });
+  return sorted.map((m) => ({ store: m.store as InstallStore, id: m.id }));
 }
 
 function priceText(r: StoreSearchResult): string {
@@ -41,6 +52,7 @@ function ratingText(r: StoreSearchResult): string {
 
 export default function StoreSearch() {
   const t = useT();
+  useSpatialNav();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<StoreSearchResult[]>([]);
   const [searched, setSearched] = useState(false);
@@ -50,6 +62,10 @@ export default function StoreSearch() {
   const [installing, setInstalling] = useState<string | null>(null);
   const [installError, setInstallError] = useState<string | null>(null);
   const [installMessage, setInstallMessage] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<Record<string, InstallStore>>({});
+  const [libraryInfo, setLibraryInfo] = useState<StoreLibraryInfo | null>(null);
+  const [refreshingLib, setRefreshingLib] = useState(false);
+  const [libraryError, setLibraryError] = useState<string | null>(null);
   const refreshLibrary = useLibrary((s) => s.refresh);
 
   useEffect(() => {
@@ -82,15 +98,14 @@ export default function StoreSearch() {
     setInstalling(null);
   }
 
-  async function onSearch(e?: React.FormEvent) {
-    e?.preventDefault();
-    const q = query.trim();
+  async function runSearch(q: string) {
     if (q.length < 2 || busy) return;
     setBusy(true);
     setError(null);
     try {
       const items = await searchStoreGames(q);
       setResults(items);
+      setChosen({});
       setSearched(true);
     } catch (err) {
       setError(String(err));
@@ -98,6 +113,28 @@ export default function StoreSearch() {
       setSearched(true);
     }
     setBusy(false);
+  }
+
+  async function onSearch(e?: React.FormEvent) {
+    e?.preventDefault();
+    await runSearch(query.trim());
+  }
+
+  async function onRefreshLibraries() {
+    if (refreshingLib) return;
+    setRefreshingLib(true);
+    setLibraryError(null);
+    try {
+      const info = await refreshStoreLibraries();
+      setLibraryInfo(info);
+      const q = query.trim();
+      if (searched && q.length >= 2) {
+        await runSearch(q);
+      }
+    } catch (err) {
+      setLibraryError(String(err));
+    }
+    setRefreshingLib(false);
   }
 
   return (
@@ -117,8 +154,26 @@ export default function StoreSearch() {
         <button className="btn primary" type="submit" disabled={busy || query.trim().length < 2}>
           {busy ? t('search.searching') : t('search.button')}
         </button>
+        <button
+          className="btn"
+          type="button"
+          disabled={refreshingLib}
+          onClick={() => void onRefreshLibraries()}
+          title={t('Read your Epic, GOG and Amazon libraries from Heroic again.')}
+        >
+          {refreshingLib ? t('Refreshing store libraries...') : t('Refresh store libraries')}
+        </button>
       </form>
 
+      {libraryInfo && (
+        <p className="note" style={{ marginTop: 0 }}>
+          {t('Store libraries')}: Epic {libraryInfo.epic}, GOG {libraryInfo.gog}, Amazon {libraryInfo.amazon}
+        </p>
+      )}
+      {libraryInfo && libraryInfo.errors.length > 0 && (
+        <p className="error" style={{ marginTop: 0 }}>{libraryInfo.errors.join('; ')}</p>
+      )}
+      {libraryError && <p className="error">{libraryError}</p>}
       {error && <p className="error">{error}</p>}
       {installMessage && <p className="note">{installMessage}</p>}
       {installError && <p className="error">{installError}</p>}
@@ -129,9 +184,14 @@ export default function StoreSearch() {
 
       <div className="list">
         {results.map((r) => {
-          const pick = installStore(r);
+          const matches = installStores(r);
+          const chosenStore = chosen[r.id] && matches.some((m) => m.store === chosen[r.id]) ? chosen[r.id] : matches[0]?.store;
+          const pick = matches.find((m) => m.store === chosenStore) ?? null;
           const store = pick?.store ?? null;
           const toolReady = store ? (tools ? tools[store] : true) : false;
+          const ownedLabel = matches.length > 0
+            ? `${t('Owned on')} ${matches.map((m) => storeName(m.store)).join(', ')}`
+            : t('search.notOwned');
           return (
           <div className="item" key={r.id} style={{ alignItems: 'flex-start' }}>
             <div style={{ display: 'flex', gap: 12, minWidth: 0, flex: 1 }}>
@@ -172,7 +232,23 @@ export default function StoreSearch() {
               </div>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end', flex: '0 0 auto' }}>
-              <span className={'chip' + (r.owned ? ' on' : '')}>{r.owned ? t('search.owned') : t('search.notOwned')}</span>
+              <span className={'chip' + (r.owned || matches.length > 0 ? ' on' : '')}>
+                {r.owned ? t('search.owned') : ownedLabel}
+              </span>
+              {matches.length > 1 && !r.owned && (
+                <select
+                  className="sortsel"
+                  value={chosenStore}
+                  aria-label={t('Install from')}
+                  onChange={(e) => setChosen((prev) => ({ ...prev, [r.id]: e.target.value as InstallStore }))}
+                >
+                  {matches.map((m) => (
+                    <option key={m.store} value={m.store}>
+                      {t('Install from')}: {storeName(m.store)}
+                    </option>
+                  ))}
+                </select>
+              )}
               {pick && store && !r.owned && toolReady && (
                 <button
                   className="btn small primary"

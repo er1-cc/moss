@@ -24,6 +24,7 @@ import type {
   RefreshReport,
   ScreenshotInfo,
   Settings,
+  StoreLibraryInfo,
   StoreSearchResult,
   StoreToolsStatus,
   ThemeInfo,
@@ -45,6 +46,7 @@ const defaultSettings: Settings = {
   bg_dim: 45,
   glass_blur: 22,
   glass_opacity: 70,
+  game_bg: true,
 };
 
 const emptyReport: RefreshReport = {
@@ -452,6 +454,11 @@ export async function getStoreTools(): Promise<StoreToolsStatus> {
 export async function installStoreGame(store: string, title: string, storeId?: string): Promise<Game> {
   if (!inTauri) throw new Error(notInApp);
   return invoke<Game>('install_store_game', { store, title, storeId: storeId ?? null });
+}
+
+export async function refreshStoreLibraries(): Promise<StoreLibraryInfo> {
+  if (!inTauri) return { epic: 0, gog: 0, amazon: 0, errors: [], updated_at: 0 };
+  return invoke<StoreLibraryInfo>('refresh_store_libraries');
 }
 
 export async function listImageFiles(dir?: string): Promise<ImageBrowser> {
