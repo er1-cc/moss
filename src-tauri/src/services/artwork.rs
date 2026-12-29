@@ -73,7 +73,7 @@ fn sgdb_cover(agent: &ureq::Agent, key: &str, game_id: i64) -> Result<Option<Str
     Ok(None)
 }
 
-fn igdb_access_token(
+pub(crate) fn igdb_access_token(
     agent: &ureq::Agent,
     cfg: &Keys,
     cache: &Mutex<IgdbToken>,
@@ -108,7 +108,7 @@ fn igdb_access_token(
     Ok(token)
 }
 
-fn clear_igdb_token(cache: &Mutex<IgdbToken>) {
+pub(crate) fn clear_igdb_token(cache: &Mutex<IgdbToken>) {
     if let Ok(mut guard) = cache.lock() {
         guard.token = None;
         guard.expires_at = 0;
