@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import GameSelect from '../components/GameSelect';
+import { useT } from '../lib/i18n';
 import {
   backupSaves,
   cloudPull,
@@ -26,6 +27,7 @@ function when(ts: number): string {
 }
 
 export default function Cloud() {
+  const t = useT();
   const [gameId, setGameId] = useState('');
   const [profile, setProfile] = useState<GameProfile | null>(null);
   const [backups, setBackups] = useState<BackupInfo[]>([]);
@@ -71,7 +73,7 @@ export default function Cloud() {
     setError(null);
     try {
       setProfile(await saveGameProfile(profile));
-      setMsg('Save folders saved.');
+      setMsg(t('Save folders saved.'));
     } catch (e) {
       setError(String(e));
     }
@@ -154,7 +156,7 @@ export default function Cloud() {
       a.download = 'moss-library.json';
       a.click();
       URL.revokeObjectURL(url);
-      setMsg('Library exported to moss-library.json.');
+      setMsg(t('Library exported to moss-library.json.'));
     } catch (e) {
       setError(String(e));
     }
@@ -176,20 +178,20 @@ export default function Cloud() {
 
   return (
     <div>
-      <h1>Saves and Cloud</h1>
-      <p className="sub">Back up save files, sync them with your own cloud through rclone, and export or import the library.</p>
+      <h1>{t('Saves and Cloud')}</h1>
+      <p className="sub">{t('Back up save files, sync them with your own cloud through rclone, and export or import the library.')}</p>
 
       {error && <p className="error">{error}</p>}
       {msg && <p className="note">{msg}</p>}
 
       <div className="panel pad" style={{ marginBottom: 16 }}>
-        <h2>Save backups</h2>
+        <h2>{t('Save backups')}</h2>
         <GameSelect value={gameId} onChange={setGameId} />
         {profile && (
           <>
             <div className="field">
               <div>
-                <label>Save folders or files</label>
+                <label>{t('Save folders or files')}</label>
                 <div className="hint">One full path per line. You can use ~ for your home folder.</div>
               </div>
               <textarea
@@ -203,10 +205,10 @@ export default function Cloud() {
             </div>
             <div className="row" style={{ flexWrap: 'wrap' }}>
               <button className="btn" onClick={() => void onSavePaths()}>
-                Save paths
+                {t('Save paths')}
               </button>
               <button className="btn primary" disabled={busy !== null} onClick={() => void onBackup()}>
-                {busy === 'backup' ? 'Backing up...' : 'Back up now'}
+                {busy === 'backup' ? t('Backing up...') : t('Back up now')}
               </button>
             </div>
           </>
@@ -215,7 +217,7 @@ export default function Cloud() {
         {gameId && (
           <div className="list" style={{ marginTop: 14 }}>
             {backups.length === 0 ? (
-              <p className="note" style={{ margin: 0 }}>No backups yet for this game.</p>
+              <p className="note" style={{ margin: 0 }}>{t('No backups yet for this game.')}</p>
             ) : (
               backups.map((b) => (
                 <div className="item" key={b.name}>
@@ -226,10 +228,10 @@ export default function Cloud() {
                   </div>
                   <div className="row">
                     <button className="btn small" disabled={busy !== null} onClick={() => void onRestore(b.name)}>
-                      Restore
+                      {t('Restore')}
                     </button>
                     <button className="btn small" disabled={busy !== null} onClick={() => void onDelete(b.name)}>
-                      Delete
+                      {t('Delete')}
                     </button>
                   </div>
                 </div>
@@ -240,10 +242,10 @@ export default function Cloud() {
 
         <div className="row" style={{ marginTop: 16, flexWrap: 'wrap' }}>
           <button className="btn" onClick={() => void onExport()}>
-            Export library JSON
+            {t('Export library JSON')}
           </button>
           <button className="btn" disabled={busy !== null} onClick={() => fileRef.current?.click()}>
-            Import library JSON
+            {t('Import library JSON')}
           </button>
           <input
             ref={fileRef}
@@ -263,8 +265,8 @@ export default function Cloud() {
       </div>
 
       <div className="panel pad">
-        <h2>Cloud sync with rclone</h2>
-        {!cloud && <p className="note">Checking rclone...</p>}
+        <h2>{t('Cloud sync with rclone')}</h2>
+        {!cloud && <p className="note">{t('Checking rclone...')}</p>}
         {cloud && !cloud.rclone && (
           <p className="note">
             rclone is not installed. Install rclone and run <code>rclone config</code> to add your own
@@ -280,7 +282,7 @@ export default function Cloud() {
         {cloud && cloud.rclone && cloud.remotes.length > 0 && (
           <>
             <div className="field">
-              <label>rclone remote</label>
+              <label>{t('rclone remote')}</label>
               <select className="inp" value={remote} onChange={(e) => setRemote(e.target.value)}>
                 {cloud.remotes.map((r) => (
                   <option key={r} value={r}>{r}</option>
@@ -288,18 +290,18 @@ export default function Cloud() {
               </select>
             </div>
             <div className="field">
-              <label>Folder in the remote</label>
+              <label>{t('Folder in the remote')}</label>
               <input className="inp" value={folder} onChange={(e) => setFolder(e.target.value)} />
             </div>
             <div className="row" style={{ flexWrap: 'wrap' }}>
               <button className="btn primary" disabled={busy !== null || !remote} onClick={() => void onCloud('push')}>
-                {busy === 'push' ? 'Uploading...' : 'Upload library and saves'}
+                {busy === 'push' ? t('Uploading...') : t('Upload library and saves')}
               </button>
               <button className="btn" disabled={busy !== null || !remote} onClick={() => void onCloud('pull')}>
-                {busy === 'pull' ? 'Downloading...' : 'Download library and saves'}
+                {busy === 'pull' ? t('Downloading...') : t('Download library and saves')}
               </button>
               <button className="btn" disabled={busy !== null || !remote} onClick={() => void onTestCloud()}>
-                {busy === 'test' ? 'Testing...' : 'Test connection'}
+                {busy === 'test' ? t('Testing...') : t('Test connection')}
               </button>
             </div>
             <p className="note" style={{ marginBottom: 0 }}>
@@ -320,13 +322,13 @@ export default function Cloud() {
                 .catch((e) => setError(String(e)));
             }}
           >
-            Check rclone again
+            {t('Check rclone again')}
           </button>
         </div>
       </div>
 
       <div className="panel pad" style={{ marginTop: 16 }}>
-        <h2>Set up rclone (step by step)</h2>
+        <h2>{t('Set up rclone (step by step)')}</h2>
         <ol className="guide">
           <li>
             Install rclone. On Debian or Ubuntu: <code>sudo apt install rclone</code>. On Fedora:{' '}
