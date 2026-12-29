@@ -23,6 +23,8 @@ import type {
   RefreshReport,
   ScreenshotInfo,
   Settings,
+  StoreSearchResult,
+  StoreToolsStatus,
   ThemeInfo,
   ThemeVars,
   UpdateInfo,
@@ -430,4 +432,19 @@ export async function getPlayerHistory(id: string): Promise<PlayerPoint[]> {
 export async function testCloud(remote: string): Promise<string> {
   if (!inTauri) throw new Error(notInApp);
   return invoke<string>('test_cloud', { remote });
+}
+
+export async function searchStoreGames(query: string): Promise<StoreSearchResult[]> {
+  if (!inTauri) return [];
+  return invoke<StoreSearchResult[]>('search_store_games', { query });
+}
+
+export async function getStoreTools(): Promise<StoreToolsStatus> {
+  if (!inTauri) return { epic: false, gog: false, amazon: false, heroic: false };
+  return invoke<StoreToolsStatus>('get_store_tools');
+}
+
+export async function installStoreGame(store: string, title: string, gogId?: string): Promise<Game> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<Game>('install_store_game', { store, title, gogId: gogId ?? null });
 }
