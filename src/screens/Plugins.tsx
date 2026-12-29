@@ -39,14 +39,14 @@ export default function Plugins() {
     <div>
       <h1>{t('plugins.title')}</h1>
       <p className="sub">
-        Plugins add environment variables and commands. Moss runs them only when you enable them.
+        {t('Plugins add environment variables and commands. Moss runs them only when you enable them.')}
       </p>
       {error && <p className="error">{error}</p>}
       {msg && <p className="note">{msg}</p>}
 
       <div className="panel pad" style={{ marginBottom: 16 }}>
         <div className="spread">
-          <h2 style={{ margin: 0 }}>Installed plugins</h2>
+          <h2 style={{ margin: 0 }}>{t('Installed plugins')}</h2>
           <button
             className="btn small"
             onClick={() => {
@@ -55,7 +55,7 @@ export default function Plugins() {
                 .catch((e) => setError(String(e)));
             }}
           >
-            Open plugins folder
+            {t('Open plugins folder')}
           </button>
         </div>
         {plugins.length === 0 ? (
@@ -71,8 +71,8 @@ export default function Plugins() {
                     <b>{p.name}</b> {p.version && <small>v{p.version}</small>}
                     <br />
                     <small>
-                      {p.description || 'No description'} - {p.env_count} env values -{' '}
-                      {p.enabled ? 'enabled' : 'disabled'}
+                      {p.description || t('No description')} - {p.env_count} env values -{' '}
+                      {p.enabled ? t('enabled') : t('disabled')}
                     </small>
                   </div>
                 </div>
@@ -80,7 +80,7 @@ export default function Plugins() {
                   <div style={{ marginTop: 10 }}>
                     {p.actions.some((a) => a.before_launch) && (
                       <div className="hint" style={{ marginBottom: 6 }}>
-                        Runs before launch: {p.actions.filter((a) => a.before_launch).map((a) => a.label).join(', ')}
+                        {t('Runs before launch:')} {p.actions.filter((a) => a.before_launch).map((a) => a.label).join(', ')}
                       </div>
                     )}
                     <div className="row" style={{ flexWrap: 'wrap' }}>
@@ -93,7 +93,7 @@ export default function Plugins() {
                             title={a.command}
                             onClick={() => void onRun(p.name, i)}
                           >
-                            {busy === `${p.name}:${i}` ? 'Running...' : a.label}
+                            {busy === `${p.name}:${i}` ? t('Running...') : a.label}
                           </button>
                         ) : null,
                       )}
@@ -107,7 +107,7 @@ export default function Plugins() {
       </div>
 
       <div className="panel pad">
-        <h2>Plugin file example</h2>
+        <h2>{t('Plugin file example')}</h2>
         <p className="note" style={{ marginTop: 0 }}>
           Put a folder in the plugins folder. Add <code>plugin.json</code>. A command in{' '}
           <code>actions</code> can appear on this screen and run before a game starts.
