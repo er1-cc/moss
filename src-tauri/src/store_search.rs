@@ -495,7 +495,8 @@ pub async fn search_store_games(state: State<'_, AppState>, query: String) -> Re
     }
 
     let owned = owned_titles(&state);
-    let store_libs = crate::store_install::owned_library();
+    let store_libs = crate::store_install::stored_owned_library()
+        .unwrap_or_else(crate::store_install::owned_library);
     for r in &mut results {
         r.owned = owned.contains(&norm(&r.title));
         r.store_matches = owned_store_matches(&r.title, &store_libs);
@@ -518,4 +519,57 @@ pub async fn search_store_games(state: State<'_, AppState>, query: String) -> Re
 
     results.truncate(20);
     Ok(results)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::store_install::OwnedLibrary;
+
+    fn lib() -> OwnedLibrary {
+        OwnedLibrary {
+            epic: vec![("epic1".to_string(), "Control".to_string())],
+            gog: vec![("gog1".to_string(), "The Witcher 3: Wild Hunt".to_string())],
+            amazon: vec![("amz1".to_string(), "Fallout New Vegas".to_string())],
+        }
+    }
+
+    #[test]
+    fn exact_match_ignores_case_and_punctuation() {
+        let items = vec![("e1".to_string(), "Half-Life 2".to_string())];
+        let m = match_in_library("half life 2", &items).unwrap();
+        assert_eq!(m.0, "e1");
+        assert!(match_in_library("", &items).is_none());
+        assert!(match_in_library("Completely Different", &items).is_none());
+    }
+
+    #[test]
+    fn matches_owned_games_on_each_store() {
+        let lib = lib();
+        let epic = owned_store_matches("Control", &lib);
+        assert_eq!(epic.len(), 1);
+        assert_eq!(epic[0].store, "epic");
+        assert_eq!(epic[0].id, "epic1");
+
+        let gog = owned_store_matches("The Witcher 3 - Wild Hunt", &lib);
+        assert!(gog.iter().any(|m| m.store == "gog" && m.id == "gog1"));
+
+        let amazon = owned_store_matches("Fallout: New Vegas", &lib);
+        assert!(amazon.iter().any(|m| m.store == "amazon" && m.id == "amz1"));
+    }
+
+    #[test]
+    fn finds_copy_on_more_than_one_store() {
+        let mut lib = lib();
+        lib.gog.push(("gog2".to_string(), "Control".to_string()));
+        let matches = owned_store_matches("Control", &lib);
+        assert_eq!(matches.len(), 2);
+        assert!(matches.iter().any(|m| m.store == "epic"));
+        assert!(matches.iter().any(|m| m.store == "gog" && m.id == "gog2"));
+    }
+
+    #[test]
+    fn unowned_game_has_no_matches() {
+        assert!(owned_store_matches("A Game I Do Not Own", &lib()).is_empty());
+    }
 }
