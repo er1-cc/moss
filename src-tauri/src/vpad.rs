@@ -96,8 +96,8 @@ fn setup_uinput(fd: i32) -> Result<(), String> {
         }
     }
 
-    // Legacy uinput_user_dev structure (860 bytes on 64-bit Linux).
-    let mut dev = [0u8; 860];
+    // Legacy uinput_user_dev structure (1116 bytes on 64-bit Linux: 80 name + 8 id + 4 ff + 4*256 abs arrays).
+    let mut dev = [0u8; 1116];
     let name = b"Moss Virtual Gamepad";
     dev[..name.len()].copy_from_slice(name);
     // name 80 + input_id 8 = 88, ff_effects_max at 88..92, absmax starts at 92.
