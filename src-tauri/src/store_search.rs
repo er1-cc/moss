@@ -130,7 +130,7 @@ fn igdb_search(
                     if let Some(u) = game.pointer("/cover/url").and_then(|x| x.as_str()) {
                         let mut url = u.replace("t_thumb", "t_cover_big");
                         if let Some(rest) = url.strip_prefix("//") {
-                            url = format!("https:://{}", rest);
+                            url = format!("https://{}", rest);
                         } else if let Some(rest) = url.strip_prefix("http://") {
                             url = format!("https://{}", rest);
                         }
