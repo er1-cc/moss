@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import GameSelect from '../components/GameSelect';
+import { useT } from '../lib/i18n';
 import {
   getControllers,
   getGameProfile,
@@ -11,6 +12,7 @@ import {
 import type { ControllerDevice, GameProfile } from '../types';
 
 export default function Controllers() {
+  const t = useT();
   const [devices, setDevices] = useState<ControllerDevice[]>([]);
   const [gameId, setGameId] = useState('');
   const [profile, setProfile] = useState<GameProfile | null>(null);
@@ -47,7 +49,7 @@ export default function Controllers() {
     setError(null);
     try {
       setProfile(await saveGameProfile(profile));
-      setMsg('Controller profile saved.');
+      setMsg(t('Controller profile saved.'));
     } catch (e) {
       setError(String(e));
     }
@@ -87,17 +89,17 @@ export default function Controllers() {
 
   return (
     <div>
-      <h1>Controllers</h1>
-      <p className="sub">See connected controllers, remap a pad and save a controller profile for each game.</p>
+      <h1>{t('Controllers')}</h1>
+      <p className="sub">{t('See connected controllers, remap a pad and save a controller profile for each game.')}</p>
 
       {error && <p className="error">{error}</p>}
       {msg && <p className="note">{msg}</p>}
 
       <div className="panel pad" style={{ marginBottom: 16 }}>
-        <h2>Connected controllers</h2>
+        <h2>{t('Connected controllers')}</h2>
         {devices.length === 0 ? (
           <p className="note" style={{ marginBottom: 0 }}>
-            No controller devices found in /proc/bus/input/devices.
+            {t('No controller devices found in /proc/bus/input/devices.')}
           </p>
         ) : (
           <div className="list">
@@ -112,15 +114,15 @@ export default function Controllers() {
       </div>
 
       <div className="panel pad" style={{ marginBottom: 16 }}>
-        <h2>Per-game profile</h2>
+        <h2>{t('Per-game profile')}</h2>
         <GameSelect value={gameId} onChange={setGameId} />
         {!profile && gameId === '' && (
-          <p className="note">Choose a game to edit its controller profile.</p>
+          <p className="note">{t('Choose a game to edit its controller profile.')}</p>
         )}
         {profile && (
           <>
             <div className="field">
-              <label>Controller device</label>
+              <label>{t('Controller device')}</label>
               <select
                 className="inp"
                 value={knownDevice || !profile.controller_device ? profile.controller_device : '__custom'}
@@ -131,7 +133,7 @@ export default function Controllers() {
                 }}
                 aria-label="Controller device"
               >
-                <option value="">Choose a connected controller...</option>
+                <option value="">{t('Choose a connected controller...')}</option>
                 {devices.map((d) => (
                   <option key={d.path} value={d.path}>
                     {d.name} ({d.path})
@@ -151,32 +153,32 @@ export default function Controllers() {
               />
             </div>
             <div className="field">
-              <label>Virtual pad style</label>
+              <label>{t('Virtual pad style')}</label>
               <select
                 className="inp"
                 value={profile.controller_layout}
                 onChange={(e) => setProfile({ ...profile, controller_layout: e.target.value })}
               >
-                <option value="xbox">Xbox style</option>
-                <option value="dualsense">DualSense style</option>
+                <option value="xbox">{t('Xbox style')}</option>
+                <option value="dualsense">{t('DualSense style')}</option>
               </select>
             </div>
             <div className="field">
-              <label>Button remap</label>
+              <label>{t('Button remap')}</label>
               <select
                 className="inp"
                 value={profile.controller_remap || 'standard'}
                 onChange={(e) => setProfile({ ...profile, controller_remap: e.target.value })}
               >
-                <option value="standard">Standard (no change)</option>
-                <option value="swap_ab">Swap A and B</option>
-                <option value="swap_xy">Swap X and Y</option>
-                <option value="swap_both">Swap A/B and X/Y</option>
+                <option value="standard">{t('Standard (no change)')}</option>
+                <option value="swap_ab">{t('Swap A and B')}</option>
+                <option value="swap_xy">{t('Swap X and Y')}</option>
+                <option value="swap_both">{t('Swap A/B and X/Y')}</option>
               </select>
             </div>
             <div className="field">
               <div>
-                <label>Dead zone: {profile.controller_deadzone}%</label>
+                <label>{t('Dead zone')}: {profile.controller_deadzone}%</label>
                 <div className="hint">Ignore small stick movement near the centre.</div>
               </div>
               <input
@@ -190,7 +192,7 @@ export default function Controllers() {
               />
             </div>
             <div className="field">
-              <label>Vibration</label>
+              <label>{t('Vibration')}</label>
               <input
                 type="checkbox"
                 checked={profile.controller_vibration}
@@ -201,7 +203,7 @@ export default function Controllers() {
             </div>
             <div className="field">
               <div>
-                <label>Virtual gamepad</label>
+                <label>{t('Virtual gamepad')}</label>
                 <div className="hint">
                   Start a remapped virtual pad when you play this game. Leave Moss open while you play.
                 </div>
@@ -215,20 +217,20 @@ export default function Controllers() {
             </div>
             <div className="row" style={{ flexWrap: 'wrap' }}>
               <button className="btn primary" onClick={() => void onSave()}>
-                Save profile
+                {t('Save profile')}
               </button>
               <button
                 className="btn"
                 disabled={busy || !profile.controller_device.trim()}
                 onClick={() => void onStart()}
               >
-                {busy ? 'Working...' : 'Start virtual pad'}
+                {busy ? t('Working...') : t('Start virtual pad')}
               </button>
               <button className="btn" disabled={busy || !running} onClick={() => void onStop()}>
-                Stop virtual pad
+                {t('Stop virtual pad')}
               </button>
               <span className="note" style={{ margin: 0 }}>
-                Status: {running ? 'virtual pad running' : 'virtual pad stopped'}
+                Status: {running ? t('virtual pad running') : t('virtual pad stopped')}
               </span>
             </div>
           </>
