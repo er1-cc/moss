@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useLibrary } from '../stores/library';
+import { useSettings } from '../stores/settings';
+import { useBackdrop } from '../stores/backdrop';
+import { useSpatialNav } from '../lib/nav';
 import { useT } from '../lib/i18n';
 import { formatDate, formatDuration } from '../lib/format';
 import {
@@ -48,6 +51,18 @@ export default function GameDetail() {
   const toggleFavourite = useLibrary((s) => s.toggleFavourite);
   const game = games.find((g) => g.id === decodeURIComponent(id ?? ''));
   const tab: DetailTab = params.get('tab') === 'achievements' ? 'achievements' : 'overview';
+  const gameBgOn = useSettings((s) => s.settings.game_bg);
+  const setBackdrop = useBackdrop((s) => s.setCover);
+  useSpatialNav();
+
+  useEffect(() => {
+    if (!gameBgOn || !game) {
+      setBackdrop(null);
+      return;
+    }
+    setBackdrop(game.cover_url ?? null);
+    return () => setBackdrop(null);
+  }, [game, gameBgOn, setBackdrop]);
 
   const [ach, setAch] = useState<AchievementsView | null>(null);
   const [achError, setAchError] = useState<string | null>(null);
@@ -240,7 +255,7 @@ export default function GameDetail() {
 
   return (
     <div>
-      <Link className="btn ghost small" to="/">
+      <Link className="btn ghost small" to="/" data-nav-back="1">
         {t('Back to library')}
       </Link>
       <div className="row" style={{ alignItems: 'flex-start', gap: 24, marginTop: 16, flexWrap: 'wrap' }}>
