@@ -7,6 +7,7 @@ import {
   clearDataKeys,
   getDataStatus,
   installUpdate,
+  listImageFiles,
   listPlugins,
   listThemes,
   openPluginsFolder,
@@ -14,7 +15,7 @@ import {
   saveDataKeys,
   setPluginEnabled,
 } from '../lib/tauri';
-import type { DataStatus, PluginInfo, ThemeInfo, UpdateInfo } from '../types';
+import type { DataStatus, ImageBrowser, PluginInfo, ThemeInfo, UpdateInfo } from '../types';
 
 const presets = ['#ffffff', '#9aa0a6', '#ff5c5c', '#ff9f43', '#ffd84d', '#58d68d', '#4da3ff', '#a78bfa', '#f472b6'];
 
@@ -22,6 +23,10 @@ export default function Settings() {
   const t = useT();
   const settings = useSettings((s) => s.settings);
   const update = useSettings((s) => s.update);
+  const bgUrl = useSettings((s) => s.bgUrl);
+  const bgError = useSettings((s) => s.bgError);
+  const setBackground = useSettings((s) => s.setBackground);
+  const clearBackground = useSettings((s) => s.clearBackground);
   const games = useLibrary((s) => s.games);
   const scanning = useLibrary((s) => s.scanning);
   const scan = useLibrary((s) => s.scan);
@@ -45,6 +50,8 @@ export default function Settings() {
     { id: 'sepia', name: 'Sepia', custom: false },
   ]);
   const [themeMsg, setThemeMsg] = useState<string | null>(null);
+  const [picker, setPicker] = useState<ImageBrowser | null>(null);
+  const [pickerError, setPickerError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
   const [pluginMsg, setPluginMsg] = useState<string | null>(null);
@@ -116,6 +123,13 @@ export default function Settings() {
       setKeyMsg(`Could not clear keys: ${String(e)}`);
     }
     setSaving(false);
+  }
+
+  function openPicker(dir?: string) {
+    setPickerError(null);
+    void listImageFiles(dir)
+      .then((browser) => setPicker(browser))
+      .catch((e) => setPickerError(String(e)));
   }
 
   const counts = games.reduce<Record<string, number>>((acc, g) => {
@@ -235,14 +249,40 @@ export default function Settings() {
 
         <div className="field">
           <div>
-            <label>{t('Frosted glass blur')}</label>
-            <div className="hint">Blur panels behind the glass effect.</div>
+            <label>{t('Glass blur')}</label>
+            <div className="hint">{t('Blur what is behind panels, sidebar and bars.')}</div>
           </div>
-          <input
-            type="checkbox"
-            checked={settings.blur}
-            onChange={(e) => void update({ blur: e.target.checked })}
-          />
+          <div className="slider">
+            <input
+              type="range"
+              min={0}
+              max={40}
+              step={1}
+              value={settings.glass_blur}
+              onChange={(e) => void update({ glass_blur: Number(e.target.value) })}
+              aria-label={t('Glass blur')}
+            />
+            <span>{settings.glass_blur} px</span>
+          </div>
+        </div>
+
+        <div className="field">
+          <div>
+            <label>{t('Glass opacity')}</label>
+            <div className="hint">{t('How strong the glass panels show.')}</div>
+          </div>
+          <div className="slider">
+            <input
+              type="range"
+              min={15}
+              max={100}
+              step={5}
+              value={settings.glass_opacity}
+              onChange={(e) => void update({ glass_opacity: Number(e.target.value) })}
+              aria-label={t('Glass opacity')}
+            />
+            <span>{settings.glass_opacity}%</span>
+          </div>
         </div>
 
         <div className="field">
@@ -254,6 +294,74 @@ export default function Settings() {
             <option value="comfortable">{t('Comfortable')}</option>
             <option value="compact">{t('Compact')}</option>
           </select>
+        </div>
+      </div>
+
+      <div className="panel pad" style={{ marginBottom: 16 }}>
+        <h2>{t('Background')}</h2>
+        <p className="note" style={{ marginTop: 0 }}>
+          {t('Add a picture behind the whole app. The glass panels blur it.')}
+        </p>
+        <div className="bg-row">
+          <div className={'bg-preview' + (bgUrl ? ' has-img' : '')}>
+            {bgUrl ? <img src={bgUrl} alt="" /> : <span>{t('No background image')}</span>}
+          </div>
+          <div className="bg-info">
+            <div className="bg-path" title={settings.bg_image}>
+              {settings.bg_image || t('No background image')}
+            </div>
+            <div className="row" style={{ flexWrap: 'wrap' }}>
+              <button className="btn small primary" type="button" onClick={() => openPicker()}>
+                {t('Choose image')}
+              </button>
+              {settings.bg_image && (
+                <button className="btn small" type="button" onClick={() => void clearBackground()}>
+                  {t('Remove image')}
+                </button>
+              )}
+            </div>
+            {bgError && <p className="error" style={{ marginTop: 6 }}>{bgError}</p>}
+          </div>
+        </div>
+
+        <div className="field">
+          <div>
+            <label>{t('Background blur')}</label>
+            <div className="hint">{t('Blur the picture behind the glass panels.')}</div>
+          </div>
+          <div className="slider">
+            <input
+              type="range"
+              min={0}
+              max={40}
+              step={1}
+              value={settings.bg_blur}
+              onChange={(e) => void update({ bg_blur: Number(e.target.value) })}
+              disabled={!bgUrl}
+              aria-label={t('Background blur')}
+            />
+            <span>{settings.bg_blur} px</span>
+          </div>
+        </div>
+
+        <div className="field">
+          <div>
+            <label>{t('Background dim')}</label>
+            <div className="hint">{t('How dark the picture looks.')}</div>
+          </div>
+          <div className="slider">
+            <input
+              type="range"
+              min={0}
+              max={90}
+              step={5}
+              value={settings.bg_dim}
+              onChange={(e) => void update({ bg_dim: Number(e.target.value) })}
+              disabled={!bgUrl}
+              aria-label={t('Background dim')}
+            />
+            <span>{settings.bg_dim}%</span>
+          </div>
         </div>
       </div>
 
@@ -570,6 +678,59 @@ export default function Settings() {
           account or server.
         </p>
       </div>
+
+      {picker && (
+        <div className="modal-back" role="presentation" onClick={() => setPicker(null)}>
+          <div className="modal bg-picker" role="dialog" aria-label={t('Pick an image')} onClick={(e) => e.stopPropagation()}>
+            <div className="spread" style={{ marginBottom: 10 }}>
+              <h2 style={{ margin: 0 }}>{t('Pick an image')}</h2>
+              <button className="btn small" type="button" onClick={() => setPicker(null)}>
+                {t('Close')}
+              </button>
+            </div>
+            <div className="bg-path" title={picker.path}>{picker.path}</div>
+            <div className="row" style={{ margin: '8px 0 12px' }}>
+              <button
+                className="btn small"
+                type="button"
+                disabled={!picker.parent}
+                onClick={() => picker.parent && openPicker(picker.parent)}
+              >
+                {t('Up')}
+              </button>
+              <button className="btn small" type="button" onClick={() => openPicker()}>{t('Pictures')}</button>
+              <button className="btn small" type="button" onClick={() => openPicker('~')}>{t('Home')}</button>
+            </div>
+            {pickerError && <p className="error">{pickerError}</p>}
+            <div className="bg-list">
+              {picker.dirs.map((d) => (
+                <button key={d.path} className="bg-item" type="button" onClick={() => openPicker(d.path)}>
+                  <span className="bg-icon">/</span>
+                  <span>{d.name}</span>
+                </button>
+              ))}
+              {picker.images.map((img) => (
+                <button
+                  key={img.path}
+                  className="bg-item"
+                  type="button"
+                  onClick={() => {
+                    void setBackground(img.path).then(() => {
+                      if (!useSettings.getState().bgError) setPicker(null);
+                    });
+                  }}
+                >
+                  <span className="bg-icon">▣</span>
+                  <span>{img.name}</span>
+                </button>
+              ))}
+              {picker.dirs.length === 0 && picker.images.length === 0 && (
+                <p className="note">{t('No images in this folder.')}</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
