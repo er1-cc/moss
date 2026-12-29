@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getAchievementsSummary } from '../lib/tauri';
 import { useLibrary } from '../stores/library';
+import { useT } from '../lib/i18n';
 import { formatDate } from '../lib/format';
 import type { AchievementSummary, AchievementSummaryView } from '../types';
 
@@ -20,6 +21,7 @@ function sourceLabel(source: string): string {
 }
 
 export default function Achievements() {
+  const t = useT();
   const [summary, setSummary] = useState<AchievementSummaryView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -74,19 +76,18 @@ export default function Achievements() {
     <div>
       <div className="spread">
         <div>
-          <h1>Achievements</h1>
+          <h1>{t('Achievements')}</h1>
           <p className="sub">
-            Real Steam achievements from Steam's local cache or the Steam Web API. No source means no
-            achievements are shown.
+            {t("Real Steam achievements from Steam's local cache or the Steam Web API. No source means no achievements are shown.")}
           </p>
         </div>
         <button className="btn" disabled={busy || syncing} onClick={() => void onRefresh()}>
-          {busy || syncing ? 'Refreshing...' : 'Refresh achievements'}
+          {busy || syncing ? t('Refreshing...') : t('Refresh achievements')}
         </button>
       </div>
 
       {error && <p className="error">{error}</p>}
-      {!summary && !error && <div className="panel pad note">Loading achievements...</div>}
+      {!summary && !error && <div className="panel pad note">{t('Loading achievements...')}</div>}
 
       {summary && (
         <>
@@ -97,15 +98,15 @@ export default function Achievements() {
                   <b>
                     {summary.total_unlocked} / {summary.total_available}
                   </b>
-                  <small>achievements unlocked</small>
+                  <small>{t('achievements unlocked')}</small>
                 </div>
                 <div className="stat">
                   <b>{totalPct}%</b>
-                  <small>overall completion</small>
+                  <small>{t('overall completion')}</small>
                 </div>
                 <div className="stat">
                   <b>{games.length}</b>
-                  <small>{games.length === 1 ? 'game with achievements' : 'games with achievements'}</small>
+                  <small>{t(games.length === 1 ? 'game with achievements' : 'games with achievements')}</small>
                 </div>
               </div>
 
@@ -138,8 +139,8 @@ export default function Achievements() {
                             <i style={{ width: `${p}%` }} />
                           </div>
                           <small>
-                            {sourceLabel(g.source)} - synced {formatDate(g.fetched_at)}
-                            {g.last_unlocked_at ? ` - last unlock ${formatDate(g.last_unlocked_at)}` : ''}
+                            {t(sourceLabel(g.source))} - {t('synced')} {formatDate(g.fetched_at)}
+                            {g.last_unlocked_at ? ` - ${t('last unlock')} ${formatDate(g.last_unlocked_at)}` : ''}
                           </small>
                         </div>
                       </div>
@@ -158,15 +159,15 @@ export default function Achievements() {
 
           {games.length === 0 && (
             <div className="panel pad">
-              <h2>No achievements loaded yet</h2>
+              <h2>{t('No achievements loaded yet')}</h2>
               <p className="note" style={{ marginTop: 0 }}>
                 {summary.has_key
                   ? 'Steam returned no achievement data for your installed games. Press Refresh achievements.'
                   : 'Moss reads achievements from the local Steam cache. If no cache exists, add a Steam Web API key in Settings to sync online.'}
               </p>
-              {syncErrors.length > 0 && <p className="error">Last data error: {syncErrors[0]}</p>}
+              {syncErrors.length > 0 && <p className="error">{t('Last data error:')} {syncErrors[0]}</p>}
               <Link className="btn" to="/settings">
-                Open Settings
+                {t('common.openSettings')}
               </Link>
             </div>
           )}
