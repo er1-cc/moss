@@ -401,3 +401,32 @@ pub struct ControllerDevice {
     pub name: String,
     pub path: String,
 }
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct StoreToolsStatus {
+    pub epic: bool,
+    pub gog: bool,
+    pub amazon: bool,
+    pub heroic: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct StoreSearchResult {
+    pub id: String,
+    pub title: String,
+    pub summary: String,
+    pub platforms: Vec<String>,
+    pub image_url: Option<String>,
+    pub release_date: Option<String>,
+    pub rating: Option<f64>,
+    pub review_text: Option<String>,
+    pub review_count: Option<i64>,
+    pub lowest_price: Option<String>,
+    pub lowest_price_store: Option<String>,
+    pub deal_url: Option<String>,
+    pub store_url: Option<String>,
+    pub hltb_main_seconds: Option<i64>,
+    pub hltb_url: Option<String>,
+    pub owned: bool,
+    pub source: String,
+}
