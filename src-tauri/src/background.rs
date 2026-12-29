@@ -113,9 +113,7 @@ pub fn list_image_files(dir: Option<String>) -> Result<ImageBrowser, String> {
     })
 }
 
-#[tauri::command]
-pub fn read_background_image(path: String) -> Result<String, String> {
-    let p = expand(&path);
+fn check_image_file(p: &Path) -> Result<&'static str, String> {
     if !p.is_file() {
         return Err("Image file not found.".to_string());
     }
@@ -125,10 +123,78 @@ pub fn read_background_image(path: String) -> Result<String, String> {
         .unwrap_or_default();
     let mime = image_mime(ext)
         .ok_or_else(|| "This file type is not a supported image.".to_string())?;
-    let meta = fs::metadata(&p).map_err(|e| format!("Could not read image: {}", e))?;
+    let meta = fs::metadata(p).map_err(|e| format!("Could not read image: {}", e))?;
     if meta.len() > MAX_IMAGE_BYTES {
         return Err("The image is larger than 30 MB.".to_string());
     }
+    Ok(mime)
+}
+
+#[tauri::command]
+pub fn read_background_image(path: String) -> Result<String, String> {
+    let p = expand(&path);
+    let mime = check_image_file(&p)?;
     let bytes = fs::read(&p).map_err(|e| format!("Could not read image: {}", e))?;
     Ok(format!("data:{};base64,{}", mime, B64.encode(bytes)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn temp_file(name: &str, bytes: &[u8]) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("moss-bg-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let p = dir.join(name);
+        fs::write(&p, bytes).unwrap();
+        p
+    }
+
+    #[test]
+    fn image_types_are_recognized() {
+        assert_eq!(image_mime("PNG"), Some("image/png"));
+        assert_eq!(image_mime("jpeg"), Some("image/jpeg"));
+        assert_eq!(image_mime("webp"), Some("image/webp"));
+        assert_eq!(image_mime("exe"), None);
+        assert_eq!(image_mime(""), None);
+    }
+
+    #[test]
+    fn tilde_expands_to_home() {
+        if let Some(home) = dirs::home_dir() {
+            assert_eq!(expand("~"), home);
+            assert_eq!(expand("~/Pictures/a.png"), home.join("Pictures/a.png"));
+        }
+        assert_eq!(expand("/tmp/a.png"), PathBuf::from("/tmp/a.png"));
+    }
+
+    #[test]
+    fn check_rejects_bad_files() {
+        let png = temp_file("ok.png", b"123");
+        assert_eq!(check_image_file(&png).unwrap(), "image/png");
+        let txt = temp_file("no.txt", b"123");
+        assert!(check_image_file(&txt).unwrap_err().contains("not a supported image"));
+        let missing = std::env::temp_dir().join("moss-bg-test-missing.png");
+        let _ = fs::remove_file(&missing);
+        assert!(check_image_file(&missing).unwrap_err().contains("not found"));
+        let dir = std::env::temp_dir();
+        assert!(check_image_file(&dir).is_err());
+    }
+
+    #[test]
+    fn list_rejects_traversal_names() {
+        // Hidden entries and folders must be skipped by the picker.
+        let dir = std::env::temp_dir().join(format!("moss-bg-list-{}", std::process::id()));
+        fs::create_dir_all(dir.join("sub")).unwrap();
+        fs::write(dir.join("pic.png"), b"x").unwrap();
+        fs::write(dir.join(".hidden.png"), b"x").unwrap();
+        fs::write(dir.join("notes.txt"), b"x").unwrap();
+        let browser = list_image_files(Some(dir.to_string_lossy().to_string())).unwrap();
+        assert_eq!(browser.images.len(), 1);
+        assert_eq!(browser.images[0].name, "pic.png");
+        assert_eq!(browser.dirs.len(), 1);
+        assert_eq!(browser.dirs[0].name, "sub");
+        assert!(browser.parent.is_some());
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

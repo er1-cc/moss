@@ -58,6 +58,7 @@ pub fn run() {
             store_search::search_store_games,
             store_install::get_store_tools,
             store_install::install_store_game,
+            store_install::refresh_store_libraries,
             background::list_image_files,
             background::read_background_image,
             commands::get_game_meta,

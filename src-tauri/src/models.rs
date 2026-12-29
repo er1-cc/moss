@@ -46,6 +46,7 @@ pub struct Settings {
     pub bg_dim: i64,
     pub glass_blur: i64,
     pub glass_opacity: i64,
+    pub game_bg: bool,
 }
 
 impl Default for Settings {
@@ -61,6 +62,7 @@ impl Default for Settings {
             bg_dim: 45,
             glass_blur: 22,
             glass_opacity: 70,
+            game_bg: true,
         }
     }
 }
@@ -445,4 +447,40 @@ pub struct StoreSearchResult {
     pub owned: bool,
     pub source: String,
     pub store_matches: Vec<StoreMatch>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn settings_defaults_are_stable() {
+        let d = Settings::default();
+        assert_eq!(d.theme, "mono");
+        assert_eq!(d.bg_image, "");
+        assert_eq!(d.bg_blur, 12);
+        assert_eq!(d.bg_dim, 45);
+        assert_eq!(d.glass_blur, 22);
+        assert_eq!(d.glass_opacity, 70);
+        assert!(d.game_bg);
+    }
+
+    #[test]
+    fn old_settings_json_fills_new_fields() {
+        // Old files had a "blur" flag and no background / glass fields.
+        let old = r##"{"theme":"nord","accent":"#ff5c5c","density":"comfortable","onboarded":true,"language":"de","blur":true}"##;
+        let s: Settings = serde_json::from_str(old).expect("old settings must parse");
+        assert_eq!(s.theme, "nord");
+        assert_eq!(s.accent, "#ff5c5c");
+        assert_eq!(s.language, "de");
+        assert_eq!(s.bg_blur, 12);
+        assert_eq!(s.glass_opacity, 70);
+        assert!(s.game_bg);
+    }
+
+    #[test]
+    fn game_bg_false_is_kept() {
+        let s: Settings = serde_json::from_str(r#"{"game_bg":false}"#).unwrap();
+        assert!(!s.game_bg);
+    }
 }
