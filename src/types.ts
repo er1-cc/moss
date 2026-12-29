@@ -302,3 +302,30 @@ export interface ControllerDevice {
   name: string;
   path: string;
 }
+
+export interface StoreToolsStatus {
+  epic: boolean;
+  gog: boolean;
+  amazon: boolean;
+  heroic: boolean;
+}
+
+export interface StoreSearchResult {
+  id: string;
+  title: string;
+  summary: string;
+  platforms: string[];
+  image_url: string | null;
+  release_date: string | null;
+  rating: number | null;
+  review_text: string | null;
+  review_count: number | null;
+  lowest_price: string | null;
+  lowest_price_store: string | null;
+  deal_url: string | null;
+  store_url: string | null;
+  hltb_main_seconds: number | null;
+  hltb_url: string | null;
+  owned: boolean;
+  source: string;
+}
