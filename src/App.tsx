@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-
 import Sidebar from './components/Sidebar';
 import TopBar from './components/TopBar';
 import Library from './screens/Library';
+import StoreSearch from './screens/StoreSearch';
 import GameDetail from './screens/GameDetail';
 import Recap from './screens/Recap';
 import Settings from './screens/Settings';
@@ -50,6 +51,7 @@ export default function App() {
         <div className="page">
           <Routes>
             <Route path="/" element={<Library />} />
+            <Route path="/search" element={<StoreSearch />} />
             <Route path="/game/:id" element={<GameDetail />} />
             <Route path="/recap" element={<Recap />} />
             <Route path="/achievements" element={<Achievements />} />
