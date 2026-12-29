@@ -190,8 +190,8 @@ export default function Library() {
         <div>
           <h1>{t('lib.title')}</h1>
           <p className="sub">
-            {visibleCount} {visibleCount === 1 ? 'game' : 'games'} from Steam, Lutris, Heroic and desktop entries
-            {hiddenCount > 0 && ` - ${hiddenCount} hidden`}
+            {visibleCount} {t(visibleCount === 1 ? 'game' : 'games')} {t('from Steam, Lutris, Heroic and desktop entries')}
+            {hiddenCount > 0 && ` - ${hiddenCount} ${t('hidden')}`}
             {syncing && ` - ${t('lib.updating')}`}
           </p>
         </div>
@@ -203,7 +203,7 @@ export default function Library() {
               onChange={(e) => setCollectionFilter(e.target.value)}
               aria-label="Filter by collection"
             >
-              <option value="all">Collection: All</option>
+              <option value="all">{t('lib.collectionAll')}</option>
               {collections.map((c) => (
                 <option key={c.id} value={String(c.id)}>
                   {c.name} ({c.game_ids.length})
@@ -221,7 +221,7 @@ export default function Library() {
           <button
             className="btn"
             disabled={!activeCollection}
-            title={activeCollection ? 'Save this collection as a shareable JSON file' : 'Pick a collection in the list first'}
+            title={t(activeCollection ? 'Save this collection as a shareable JSON file' : 'Pick a collection in the list first')}
             onClick={() => void onExportCollection()}
           >
             {t('lib.exportCollection')}
@@ -262,11 +262,11 @@ export default function Library() {
       {msg && <p className="note" style={{ marginTop: 0 }}>{msg}</p>}
 
       {loading && list.length === 0 ? (
-        <div className="panel pad note">Loading games...</div>
+        <div className="panel pad note">{t('Loading games...')}</div>
       ) : list.length === 0 ? (
         <div className="panel pad">
           <h2>
-            {filter === 'hidden' ? 'No hidden games' : filter === 'favourites' ? 'No favourites yet' : 'No games found'}
+            {t(filter === 'hidden' ? 'No hidden games' : filter === 'favourites' ? 'No favourites yet' : 'No games found')}
           </h2>
           <p className="note" style={{ marginTop: 0 }}>
             {filter === 'hidden'
@@ -277,7 +277,7 @@ export default function Library() {
           </p>
           {filter !== 'hidden' && filter !== 'favourites' && (
             <button className="btn primary" disabled={scanning} onClick={() => void scan()}>
-              {scanning ? 'Scanning...' : 'Scan now'}
+              {scanning ? t('common.scanning') : t('Scan now')}
             </button>
           )}
         </div>
@@ -315,8 +315,8 @@ export default function Library() {
                   <span className="store">{g.store}</span>
                   <button
                     className={'star' + (g.favourite ? ' on' : '')}
-                    title={g.favourite ? 'Remove from favourites' : 'Add to favourites'}
-                    aria-label={g.favourite ? 'Remove from favourites' : 'Add to favourites'}
+                    title={t(g.favourite ? 'Remove from favourites' : 'Add to favourites')}
+                    aria-label={t(g.favourite ? 'Remove from favourites' : 'Add to favourites')}
                     onClick={(e) => {
                       e.stopPropagation();
                       void toggleFavourite(g.id, !g.favourite);
@@ -333,7 +333,7 @@ export default function Library() {
                       void onPlay(g);
                     }}
                   >
-                    Play
+                    {t('Play')}
                   </button>
                 </div>
               </div>
@@ -363,28 +363,28 @@ export default function Library() {
               {g.name}
             </div>
             <button className="ctx-item" role="menuitem" onClick={run(() => onPlay(g))}>
-              Play
+              {t('Play')}
             </button>
             <button
               className="ctx-item"
               role="menuitem"
               onClick={run(() => toggleFavourite(g.id, !g.favourite))}
             >
-              {g.favourite ? 'Remove from favourites' : 'Add to favourites'}
+              {t(g.favourite ? 'Remove from favourites' : 'Add to favourites')}
             </button>
             <button
               className="ctx-item"
               role="menuitem"
               onClick={run(() => onHide(g))}
             >
-              {g.hidden ? 'Unhide' : 'Hide'}
+              {t(g.hidden ? 'Unhide' : 'Hide')}
             </button>
             <button
               className="ctx-item"
               role="menuitem"
               onClick={run(() => refreshData(false))}
             >
-              Refresh data
+              {t('Refresh data')}
             </button>
             <button
               className="ctx-item"
@@ -398,7 +398,7 @@ export default function Library() {
                 setEditError(null);
               }}
             >
-              Edit tags and collections...
+              {t('Edit tags and collections...')}
             </button>
             <div className="ctx-sep" />
             <button
@@ -406,7 +406,7 @@ export default function Library() {
               role="menuitem"
               onClick={run(() => navigate(`/game/${encodeURIComponent(g.id)}`))}
             >
-              Open details
+              {t('Open details')}
             </button>
           </div>
         );
@@ -420,11 +420,11 @@ export default function Library() {
         >
           <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Edit tags and collections">
             <h2 style={{ marginBottom: 4 }}>{editGame.name}</h2>
-            <p className="note" style={{ marginTop: 0 }}>Tags and collections for this game.</p>
+            <p className="note" style={{ marginTop: 0 }}>{t('Tags and collections for this game.')}</p>
             {editError && <p className="error">{editError}</p>}
             <div className="field">
               <div>
-                <label>Tags</label>
+                <label>{t('Tags')}</label>
                 <div className="hint">Separate tags with commas. Tags also work in library search.</div>
               </div>
               <input
@@ -436,8 +436,8 @@ export default function Library() {
               />
             </div>
             <div style={{ marginTop: 12 }}>
-              <label style={{ fontSize: 13 }}>Collections</label>
-              {collections.length === 0 && <p className="note" style={{ margin: '6px 0' }}>No collections yet.</p>}
+              <label style={{ fontSize: 13 }}>{t('Collections')}</label>
+              {collections.length === 0 && <p className="note" style={{ margin: '6px 0' }}>{t('No collections yet.')}</p>}
               <div className="chips" style={{ marginTop: 8 }}>
                 {collections.map((c) => {
                   const on = editCols.includes(c.id);
@@ -481,12 +481,12 @@ export default function Library() {
                     })();
                   }}
                 >
-                  Create
+                  {t('Create')}
                 </button>
               </div>
             </div>
             <div className="row" style={{ marginTop: 18, justifyContent: 'flex-end' }}>
-              <button className="btn" onClick={() => setEditGame(null)}>Cancel</button>
+              <button className="btn" onClick={() => setEditGame(null)}>{t('common.cancel')}</button>
               <button
                 className="btn primary"
                 onClick={() => {
@@ -510,7 +510,7 @@ export default function Library() {
                   })();
                 }}
               >
-                Save
+                {t('common.save')}
               </button>
             </div>
           </div>
