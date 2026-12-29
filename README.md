@@ -56,7 +56,7 @@ Moss finds your games for you, tells you how long they take, and lets you play t
 
 - App: Tauri 2 (Rust + web UI)
 - UI: TypeScript + React (locked)
-- Data: SQLite locally, cached API results, keys in an owner-only local JSON keys.json file
+- Data: SQLite locally, cached API results, keys in an owner-only local keys.json file
 - Distribute: GitHub Releases (.AppImage, .deb)
 
 ## GitHub Pages
