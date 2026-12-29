@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import GameSelect from '../components/GameSelect';
 import { useLibrary } from '../stores/library';
+import { useT } from '../lib/i18n';
 import {
   getGameProfile,
   getProtonStatus,
@@ -13,10 +14,12 @@ import {
 import type { GameProfile, ProtonStatus } from '../types';
 
 function Badge({ on, label }: { on: boolean; label: string }) {
-  return <span className={'chip' + (on ? ' on' : '')}>{label}: {on ? 'found' : 'not found'}</span>;
+  const t = useT();
+  return <span className={'chip' + (on ? ' on' : '')}>{label}: {t(on ? 'found' : 'not found')}</span>;
 }
 
 export default function Proton() {
+  const t = useT();
   const [status, setStatus] = useState<ProtonStatus | null>(null);
   const [gameId, setGameId] = useState('');
   const games = useLibrary((s) => s.games);
@@ -52,11 +55,11 @@ export default function Proton() {
   async function onInstall() {
     setBusy(true);
     setError(null);
-    setMsg('Downloading the latest Proton-GE release. This can take a few minutes.');
+    setMsg(t('Downloading the latest Proton-GE release. This can take a few minutes.'));
     try {
       const tool = await installProtonGe();
       await loadStatus();
-      setMsg(`Installed ${tool.name}.`);
+      setMsg(`${t('Installed')}: ${tool.name}.`);
     } catch (e) {
       setError(String(e));
       setMsg(null);
@@ -69,7 +72,7 @@ export default function Proton() {
     setError(null);
     try {
       setProfile(await saveGameProfile(profile));
-      setMsg('Proton settings saved.');
+      setMsg(t('Proton settings saved.'));
     } catch (e) {
       setError(String(e));
     }
@@ -80,7 +83,7 @@ export default function Proton() {
     setError(null);
     try {
       const path = await openPrefix(gameId);
-      setMsg(`Opened prefix folder: ${path}`);
+      setMsg(`${t('Opened prefix folder')}: ${path}`);
     } catch (e) {
       setError(String(e));
     }
@@ -112,19 +115,19 @@ export default function Proton() {
   return (
     <div>
       <h1>Proton / Wine</h1>
-      <p className="sub">Find Proton versions, install Proton-GE, and manage a game prefix.</p>
+      <p className="sub">{t('Find Proton versions, install Proton-GE, and manage a game prefix.')}</p>
 
       {error && <p className="error">{error}</p>}
       {msg && <p className="note">{msg}</p>}
 
       <div className="panel pad" style={{ marginBottom: 16 }}>
         <div className="spread">
-          <h2 style={{ margin: 0 }}>Tools on this computer</h2>
+          <h2 style={{ margin: 0 }}>{t('Tools on this computer')}</h2>
           <button className="btn primary" disabled={busy} onClick={() => void onInstall()}>
-            {busy ? 'Installing...' : 'Install latest Proton-GE'}
+            {busy ? t('Installing...') : t('Install latest Proton-GE')}
           </button>
         </div>
-        {!status && <p className="note">Checking tools...</p>}
+        {!status && <p className="note">{t('Checking tools...')}</p>}
         {status && (
           <>
             <div className="chips" style={{ marginTop: 12, marginBottom: 8 }}>
@@ -136,7 +139,7 @@ export default function Proton() {
             </div>
             {status.tools.length === 0 ? (
               <p className="note" style={{ marginBottom: 0 }}>
-                No Proton versions found. Install Proton-GE above, or install Proton with Steam.
+                {t('No Proton versions found. Install Proton-GE above, or install Proton with Steam.')}
               </p>
             ) : (
               <div className="list">
@@ -153,14 +156,14 @@ export default function Proton() {
       </div>
 
       <div className="panel pad" style={{ marginBottom: 16 }}>
-        <h2>Per-game profile</h2>
+        <h2>{t('Per-game profile')}</h2>
         <GameSelect value={gameId} onChange={setGameId} />
-        {!profile && gameId === '' && <p className="note">Choose a game to edit its Proton settings.</p>}
+        {!profile && gameId === '' && <p className="note">{t('Choose a game to edit its Proton settings.')}</p>}
         {profile && (
           <>
             <div className="field">
               <div>
-                <label>Proton version</label>
+                <label>{t('Proton version')}</label>
                 <div className="hint">
                   Used for the prefix, its tools, and to launch non-Steam games. Steam games still launch
                   with Steam's own Proton setting.
@@ -171,7 +174,7 @@ export default function Proton() {
                 value={profile.proton_name}
                 onChange={(e) => setProfile({ ...profile, proton_name: e.target.value })}
               >
-                <option value="">Not set</option>
+                <option value="">{t('Not set')}</option>
                 {(status?.tools ?? []).map((t) => (
                   <option key={t.name} value={t.name}>
                     {t.name}
@@ -182,7 +185,7 @@ export default function Proton() {
             {game && game.store !== 'steam' && (
               <div className="field">
                 <div>
-                  <label>Game .exe file (non-Steam)</label>
+                  <label>{t('Game .exe file (non-Steam)')}</label>
                   <div className="hint">
                     Full path to the Windows .exe. Leave empty to find the first .exe in the game install
                     folder. Moss runs it with the selected Proton version and a Moss prefix.
@@ -199,18 +202,18 @@ export default function Proton() {
             )}
             <div className="row" style={{ marginTop: 12, flexWrap: 'wrap' }}>
               <button className="btn primary" onClick={() => void onSave()}>
-                Save profile
+                {t('Save profile')}
               </button>
               <button className="btn" onClick={() => void onPrefix()}>
-                Open prefix folder
+                {t('Open prefix folder')}
               </button>
               <button className="btn" onClick={() => void onWinecfg()}>
-                Run winecfg
+                {t('Run winecfg')}
               </button>
             </div>
             <div className="field" style={{ marginTop: 14 }}>
               <div>
-                <label>Install a DLL</label>
+                <label>{t('Install a DLL')}</label>
                 <div className="hint">Full path to a .dll file. Moss copies it to system32 and runs regsvr32 in the prefix.</div>
               </div>
               <input
@@ -222,7 +225,7 @@ export default function Proton() {
               />
             </div>
             <button className="btn" disabled={busy || !dllPath.trim()} onClick={() => void onInstallDll()}>
-              Install DLL
+              {t('Install DLL')}
             </button>
             <p className="note" style={{ marginBottom: 0 }}>
               Prefix folder: a per-game folder in Moss data. The first winecfg or DLL action lets Proton create it.
