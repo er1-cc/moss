@@ -1,3 +1,4 @@
+mod background;
 mod commands;
 mod db;
 mod features;
@@ -57,6 +58,8 @@ pub fn run() {
             store_search::search_store_games,
             store_install::get_store_tools,
             store_install::install_store_game,
+            background::list_image_files,
+            background::read_background_image,
             commands::get_game_meta,
             commands::refresh_library_data,
             commands::refresh_game_data,
