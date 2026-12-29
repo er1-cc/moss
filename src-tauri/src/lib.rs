@@ -3,6 +3,7 @@ mod db;
 mod features;
 mod launcher;
 mod models;
+mod recap;
 mod services;
 mod sources;
 mod state;
@@ -50,6 +51,7 @@ pub fn run() {
             commands::get_settings,
             commands::save_settings,
             commands::get_recap,
+            recap::get_recap_ext,
             commands::get_game_meta,
             commands::refresh_library_data,
             commands::refresh_game_data,
