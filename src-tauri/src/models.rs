@@ -419,6 +419,13 @@ pub struct StoreToolsStatus {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Default)]
+pub struct StoreMatch {
+    pub store: String,
+    pub id: String,
+    pub title: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Default)]
 pub struct StoreSearchResult {
     pub id: String,
     pub title: String,
@@ -437,4 +444,5 @@ pub struct StoreSearchResult {
     pub hltb_url: Option<String>,
     pub owned: bool,
     pub source: String,
+    pub store_matches: Vec<StoreMatch>,
 }
