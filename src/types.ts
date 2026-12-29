@@ -25,6 +25,7 @@ export interface Settings {
   bg_dim: number;
   glass_blur: number;
   glass_opacity: number;
+  game_bg: boolean;
 }
 
 export interface ImageEntry {
@@ -324,6 +325,14 @@ export interface StoreToolsStatus {
   gog: boolean;
   amazon: boolean;
   heroic: boolean;
+}
+
+export interface StoreLibraryInfo {
+  epic: number;
+  gog: number;
+  amazon: number;
+  errors: string[];
+  updated_at: number;
 }
 
 export interface StoreMatch {

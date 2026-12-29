@@ -17,12 +17,15 @@ import Cloud from './screens/Cloud';
 import Mods from './screens/Mods';
 import Plugins from './screens/Plugins';
 import { useSettings } from './stores/settings';
+import { useBackdrop } from './stores/backdrop';
 
 export default function App() {
   const load = useSettings((s) => s.load);
   const loaded = useSettings((s) => s.loaded);
   const onboarded = useSettings((s) => s.settings.onboarded);
   const bgUrl = useSettings((s) => s.bgUrl);
+  const gameBg = useSettings((s) => s.settings.game_bg);
+  const gameCover = useBackdrop((s) => s.cover);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -50,6 +53,12 @@ export default function App() {
         <div className="bg" aria-hidden="true">
           <div className="bg-img" style={{ backgroundImage: `url("${bgUrl}")` }} />
           <div className="bg-dim" />
+        </div>
+      )}
+      {gameBg && gameCover && (
+        <div className="game-bg" aria-hidden="true">
+          <div className="game-bg-img" style={{ backgroundImage: `url("${gameCover}")` }} />
+          <div className="game-bg-dim" />
         </div>
       )}
       <Sidebar />

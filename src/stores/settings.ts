@@ -14,6 +14,7 @@ export const defaultSettings: Settings = {
   bg_dim: 45,
   glass_blur: 22,
   glass_opacity: 70,
+  game_bg: true,
 };
 
 const customVars = ['--bg', '--bg-glow', '--panel', '--panel-strong', '--line', '--text', '--muted'];
