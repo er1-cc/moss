@@ -11,6 +11,7 @@ import {
   saveGameTags,
   setCollectionGame,
 } from '../lib/tauri';
+import { useSpatialNav } from '../lib/nav';
 import type { Collection, Game, Store } from '../types';
 
 type FilterKey = 'all' | 'favourites' | 'hidden' | Store;
@@ -60,6 +61,7 @@ export default function Library() {
   const [editError, setEditError] = useState<string | null>(null);
   const collectionFileRef = useRef<HTMLInputElement | null>(null);
   const navigate = useNavigate();
+  useSpatialNav();
 
   async function reloadTaxonomy() {
     try {
@@ -258,6 +260,9 @@ export default function Library() {
         ))}
       </div>
 
+      <p className="note nav-hint" style={{ marginTop: 0 }}>
+        {t('Use arrow keys or a gamepad to move. Enter or A to select. Escape or B to go back.')}
+      </p>
       {error && <p className="error">{error}</p>}
       {msg && <p className="note" style={{ marginTop: 0 }}>{msg}</p>}
 
