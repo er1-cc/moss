@@ -7,12 +7,23 @@ import type { StoreSearchResult, StoreToolsStatus } from '../types';
 
 type InstallStore = 'epic' | 'gog' | 'amazon';
 
-function installStore(r: StoreSearchResult): InstallStore | null {
+function isInstallStore(store: string): store is InstallStore {
+  return store === 'epic' || store === 'gog' || store === 'amazon';
+}
+
+function storeLabel(store: InstallStore): string {
+  if (store === 'epic') return 'epic';
+  if (store === 'gog') return 'gog';
+  return 'amazon';
+}
+
+function installStore(r: StoreSearchResult): { store: InstallStore; id: string } | null {
+  const matches = (r.store_matches ?? []).filter((m) => isInstallStore(m.store));
+  if (matches.length === 0) return null;
   const label = (r.lowest_price_store ?? '').toLowerCase();
-  if (label.includes('epic')) return 'epic';
-  if (label.includes('gog')) return 'gog';
-  if (label.includes('amazon')) return 'amazon';
-  return null;
+  const best = matches.find((m) => label.includes(storeLabel(m.store as InstallStore)));
+  const pick = best ?? matches[0];
+  return { store: pick.store as InstallStore, id: pick.id };
 }
 
 function priceText(r: StoreSearchResult): string {
@@ -55,13 +66,13 @@ export default function StoreSearch() {
     };
   }, []);
 
-  async function onInstall(r: StoreSearchResult, store: InstallStore) {
+  async function onInstall(r: StoreSearchResult, store: InstallStore, storeId: string) {
     if (installing) return;
     setInstalling(r.id);
     setInstallError(null);
     setInstallMessage(null);
     try {
-      await installStoreGame(store, r.title);
+      await installStoreGame(store, r.title, storeId);
       setResults((prev) => prev.map((item) => (item.id === r.id ? { ...item, owned: true } : item)));
       setInstallMessage(t('search.installed'));
       void refreshLibrary();
@@ -118,7 +129,8 @@ export default function StoreSearch() {
 
       <div className="list">
         {results.map((r) => {
-          const store = installStore(r);
+          const pick = installStore(r);
+          const store = pick?.store ?? null;
           const toolReady = store ? (tools ? tools[store] : true) : false;
           return (
           <div className="item" key={r.id} style={{ alignItems: 'flex-start' }}>
@@ -161,12 +173,12 @@ export default function StoreSearch() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'flex-end', flex: '0 0 auto' }}>
               <span className={'chip' + (r.owned ? ' on' : '')}>{r.owned ? t('search.owned') : t('search.notOwned')}</span>
-              {store && !r.owned && toolReady && (
+              {pick && store && !r.owned && toolReady && (
                 <button
                   className="btn small primary"
                   type="button"
                   disabled={installing !== null}
-                  onClick={() => void onInstall(r, store)}
+                  onClick={() => void onInstall(r, store, pick.id)}
                 >
                   {installing === r.id ? t('search.installing') : t('search.install')}
                 </button>
