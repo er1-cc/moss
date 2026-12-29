@@ -132,6 +132,13 @@ fn install_base_dir(ctx: &StoreContext) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("Games/Heroic"))
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct OwnedLibrary {
+    pub epic: Vec<(String, String)>,
+    pub gog: Vec<(String, String)>,
+    pub amazon: Vec<(String, String)>,
+}
+
 #[tauri::command]
 pub fn get_store_tools() -> StoreToolsStatus {
     let ctx = StoreContext::discover();
@@ -262,27 +269,131 @@ fn item_title(item: &Value) -> String {
     direct
 }
 
-fn read_cached_games(root: &Path, rel: &str) -> Vec<(String, String)> {
-    let raw = match fs::read_to_string(root.join(rel)) {
-        Ok(r) => r,
-        Err(_) => return Vec::new(),
-    };
-    let json: Value = match serde_json::from_str(&raw) {
+fn parse_games_json(raw: &str) -> Vec<(String, String)> {
+    let json: Value = match serde_json::from_str(raw) {
         Ok(v) => v,
         Err(_) => return Vec::new(),
     };
-    let mut out = Vec::new();
+    let mut out: Vec<(String, String)> = Vec::new();
     for item in json_games_list(&json) {
         let id = item_id(item);
         let title = item_title(item);
         if id.is_empty() || title.is_empty() {
             continue;
         }
-        if !out.iter().any(|(i, _): &(String, String)| i == &id) {
+        if !out.iter().any(|(i, _)| i == &id) {
             out.push((id, title));
         }
     }
     out
+}
+
+fn read_cached_games(root: &Path, rel: &str) -> Vec<(String, String)> {
+    match fs::read_to_string(root.join(rel)) {
+        Ok(raw) => parse_games_json(&raw),
+        Err(_) => Vec::new(),
+    }
+}
+
+fn collect_cached(root: &Path, rels: &[&str]) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for rel in rels {
+        for (id, title) in read_cached_games(root, rel) {
+            if !out.iter().any(|(i, _)| i.eq_ignore_ascii_case(&id)) {
+                out.push((id, title));
+            }
+        }
+    }
+    out
+}
+
+fn run_json_list(bin: &Path, args: &[&str], envs: &[(String, String)]) -> Vec<(String, String)> {
+    let mut cmd = command_base(bin);
+    cmd.args(args);
+    for (k, v) in envs {
+        cmd.env(k, v);
+    }
+    match cmd.output() {
+        Ok(out) if out.status.success() => {
+            parse_games_json(&String::from_utf8_lossy(&out.stdout))
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn merge_games(out: &mut Vec<(String, String)>, items: Vec<(String, String)>) {
+    for (id, title) in items {
+        if !out.iter().any(|(i, _)| i.eq_ignore_ascii_case(&id)) {
+            out.push((id, title));
+        }
+    }
+}
+
+/// Owned games from the Heroic libraries: Epic (Legendary), GOG and Amazon (Nile).
+pub fn owned_library() -> OwnedLibrary {
+    let ctx = StoreContext::discover();
+    let mut lib = OwnedLibrary::default();
+
+    if let Some(root) = &ctx.heroic_root {
+        merge_games(
+            &mut lib.epic,
+            collect_cached(
+                root,
+                &[
+                    "store_cache/legendary_library.json",
+                    "store_cache/epic_library.json",
+                    "legendaryConfig/legendary/installed.json",
+                    "store/epic/installed.json",
+                    "epic_store/installed.json",
+                ],
+            ),
+        );
+        merge_games(
+            &mut lib.gog,
+            collect_cached(
+                root,
+                &["store_cache/gog_library.json", "gog_store/library.json", "gog_store/installed.json"],
+            ),
+        );
+        merge_games(
+            &mut lib.amazon,
+            collect_cached(
+                root,
+                &[
+                    "store_cache/nile_library.json",
+                    "store_cache/amazon_library.json",
+                    "nile_config/nile/installed.json",
+                    "nile_store/installed.json",
+                    "store/nile/installed.json",
+                    "store/amazon/installed.json",
+                ],
+            ),
+        );
+    }
+    if let Some(home) = dirs::home_dir() {
+        if let Ok(raw) = fs::read_to_string(home.join(".config/legendary/installed.json")) {
+            merge_games(&mut lib.epic, parse_games_json(&raw));
+        }
+        if let Ok(raw) = fs::read_to_string(home.join(".config/heroic/store_cache/nile_library.json")) {
+            merge_games(&mut lib.amazon, parse_games_json(&raw));
+        }
+    }
+    if lib.epic.is_empty() {
+        if let Some(bin) = &ctx.legendary_bin {
+            let envs = envs_for_legendary(&ctx);
+            merge_games(&mut lib.epic, run_json_list(bin, &["list-games", "--json"], &envs));
+        }
+    }
+    if lib.amazon.is_empty() {
+        if let Some(bin) = &ctx.nile_bin {
+            let envs = nile_envs(&ctx);
+            merge_games(
+                &mut lib.amazon,
+                run_json_list(bin, &["library", "list", "--json"], &envs),
+            );
+        }
+    }
+    lib
 }
 
 fn pick_match<'a>(query: &str, items: &'a [(String, String)]) -> Option<&'a (String, String)> {
@@ -346,13 +457,21 @@ fn resolve_epic_app(bin: &Path, envs: &[(String, String)], title: &str) -> Strin
     title.to_string()
 }
 
-fn install_epic(ctx: &StoreContext, title: &str, base_dir: &Path) -> Result<String, String> {
+fn install_epic(
+    ctx: &StoreContext,
+    title: &str,
+    store_id: Option<&str>,
+    base_dir: &Path,
+) -> Result<String, String> {
     let bin = ctx
         .legendary_bin
         .as_ref()
         .ok_or_else(|| "Legendary not found. Install Heroic Games Launcher or Legendary first.".to_string())?;
     let envs = envs_for_legendary(ctx);
-    let app = resolve_epic_app(bin, &envs, title);
+    let app = match store_id.map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        Some(id) => id.to_string(),
+        None => resolve_epic_app(bin, &envs, title),
+    };
     let args: Vec<String> = vec![
         "install".to_string(),
         app.clone(),
@@ -538,7 +657,12 @@ fn nile_envs(ctx: &StoreContext) -> Vec<(String, String)> {
     envs
 }
 
-fn install_amazon(ctx: &StoreContext, title: &str, base_dir: &Path) -> Result<String, String> {
+fn install_amazon(
+    ctx: &StoreContext,
+    title: &str,
+    store_id: Option<&str>,
+    base_dir: &Path,
+) -> Result<String, String> {
     let bin = ctx
         .nile_bin
         .as_ref()
@@ -585,10 +709,14 @@ fn install_amazon(ctx: &StoreContext, title: &str, base_dir: &Path) -> Result<St
             games.push((id, name));
         }
     }
-    let (id, _) = pick_match(title, &games).cloned().ok_or_else(|| {
-        "Amazon game not found in your Nile library. Log in to Amazon in Heroic and refresh the library there."
-            .to_string()
-    })?;
+    let wanted = store_id.map(|s| s.trim()).filter(|s| !s.is_empty());
+    let (id, _) = wanted
+        .and_then(|sid| games.iter().find(|(i, _)| i.eq_ignore_ascii_case(sid)).cloned())
+        .or_else(|| pick_match(title, &games).cloned())
+        .ok_or_else(|| {
+            "Amazon game not found in your Nile library. Log in to Amazon in Heroic and refresh the library there."
+                .to_string()
+        })?;
 
     let args: Vec<String> = vec![
         "install".to_string(),
@@ -624,7 +752,7 @@ fn find_installed_game(games: &[Game], app_id: &str, title: &str) -> Option<Game
     None
 }
 
-fn run_install(db_path: &Path, store: &str, title: &str, gog_id: Option<&str>) -> Result<Game, String> {
+fn run_install(db_path: &Path, store: &str, title: &str, store_id: Option<&str>) -> Result<Game, String> {
     let title = title.trim().to_string();
     if title.len() < 2 {
         return Err("Game name is too short.".to_string());
@@ -636,9 +764,9 @@ fn run_install(db_path: &Path, store: &str, title: &str, gog_id: Option<&str>) -
         .map_err(|e| format!("Could not create install folder {}: {}", base_dir.display(), e))?;
 
     let app_id = match store.as_str() {
-        "epic" => install_epic(&ctx, &title, &base_dir)?,
-        "gog" => install_gog(&ctx, &title, gog_id, &base_dir)?,
-        "amazon" => install_amazon(&ctx, &title, &base_dir)?,
+        "epic" => install_epic(&ctx, &title, store_id, &base_dir)?,
+        "gog" => install_gog(&ctx, &title, store_id, &base_dir)?,
+        "amazon" => install_amazon(&ctx, &title, store_id, &base_dir)?,
         _ => return Err("This store is not supported for install.".to_string()),
     };
 
@@ -657,10 +785,10 @@ pub async fn install_store_game(
     state: State<'_, AppState>,
     store: String,
     title: String,
-    gog_id: Option<String>,
+    store_id: Option<String>,
 ) -> Result<Game, String> {
     let db_path = state.db_path.clone();
-    tauri::async_runtime::spawn_blocking(move || run_install(&db_path, &store, &title, gog_id.as_deref()))
+    tauri::async_runtime::spawn_blocking(move || run_install(&db_path, &store, &title, store_id.as_deref()))
         .await
         .map_err(|e| format!("Install task failed: {}", e))?
 }
