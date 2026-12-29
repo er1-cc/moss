@@ -57,7 +57,7 @@ export default function Mods() {
     setError(null);
     try {
       setProfile(await saveGameProfile(profile));
-      setMsg('Game mod folder saved.');
+      setMsg(t('Game mod folder saved.'));
     } catch (e) {
       setError(String(e));
     }
@@ -107,20 +107,20 @@ export default function Mods() {
     <div>
       <h1>{t('mods.title')}</h1>
       <p className="sub">
-        Keep mods in Moss and copy them into a game mod folder when you enable them.
+        {t('Keep mods in Moss and copy them into a game mod folder when you enable them.')}
       </p>
       {error && <p className="error">{error}</p>}
       {msg && <p className="note">{msg}</p>}
 
       <div className="panel pad" style={{ marginBottom: 16 }}>
-        <h2>Choose a game</h2>
+        <h2>{t('Choose a game')}</h2>
         <GameSelect value={gameId} onChange={setGameId} />
-        {!profile && <p className="note">Choose a game to manage its mods.</p>}
+        {!profile && <p className="note">{t('Choose a game to manage its mods.')}</p>}
         {profile && (
           <>
             <div className="field">
               <div>
-                <label>Game mod folder</label>
+                <label>{t('Game mod folder')}</label>
                 <div className="hint">
                   Folder where this game loads mods. Enable copies mod files there. Disable removes the
                   files that Moss copied.
@@ -135,7 +135,7 @@ export default function Mods() {
               />
             </div>
             <button className="btn" onClick={() => void onSaveDir()}>
-              Save mod folder
+              {t('Save mod folder')}
             </button>
           </>
         )}
@@ -143,10 +143,10 @@ export default function Mods() {
 
       {gameId && profile && (
         <div className="panel pad" style={{ marginBottom: 16 }}>
-          <h2>Add a mod</h2>
+          <h2>{t('Add a mod')}</h2>
           <div className="field">
             <div>
-              <label>Mod folder on this computer</label>
+              <label>{t('Mod folder on this computer')}</label>
               <div className="hint">
                 Moss copies this folder into its own mods folder for the game. You can enable it after.
               </div>
@@ -164,7 +164,7 @@ export default function Mods() {
             disabled={busy !== null || !sourcePath.trim()}
             onClick={() => void onImport()}
           >
-            {busy === 'import' ? 'Adding...' : 'Add mod'}
+            {busy === 'import' ? t('Adding...') : t('Add mod')}
           </button>
           <p className="note" style={{ marginBottom: 0 }}>
             A mod is a folder with the files the game needs. Folder structure is kept.
@@ -174,10 +174,10 @@ export default function Mods() {
 
       {gameId && (
         <div className="panel pad">
-          <h2>Mods for this game</h2>
+          <h2>{t('Mods for this game')}</h2>
           {mods.length === 0 ? (
             <p className="note" style={{ marginBottom: 0 }}>
-              No mods yet.
+              {t('No mods yet.')}
             </p>
           ) : (
             <div className="list">
@@ -198,14 +198,14 @@ export default function Mods() {
                         disabled={busy !== null}
                         onChange={(e) => void onToggle(m, e.target.checked)}
                       />
-                      Enabled
+                      {t('Enabled')}
                     </label>
                     <button
                       className="btn small"
                       disabled={busy !== null}
                       onClick={() => void onDelete(m.folder)}
                     >
-                      Delete
+                      {t('Delete')}
                     </button>
                   </div>
                 </div>
