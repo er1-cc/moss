@@ -11,6 +11,7 @@ import type {
   Game,
   GameMeta,
   GameProfile,
+  ImageBrowser,
   KeysInput,
   LaunchPreview,
   ModInfo,
@@ -36,10 +37,14 @@ export const inTauri =
 const defaultSettings: Settings = {
   theme: 'mono',
   accent: '#ffffff',
-  blur: true,
   density: 'comfortable',
   onboarded: false,
   language: 'en',
+  bg_image: '',
+  bg_blur: 12,
+  bg_dim: 45,
+  glass_blur: 22,
+  glass_opacity: 70,
 };
 
 const emptyReport: RefreshReport = {
@@ -447,4 +452,14 @@ export async function getStoreTools(): Promise<StoreToolsStatus> {
 export async function installStoreGame(store: string, title: string, gogId?: string): Promise<Game> {
   if (!inTauri) throw new Error(notInApp);
   return invoke<Game>('install_store_game', { store, title, gogId: gogId ?? null });
+}
+
+export async function listImageFiles(dir?: string): Promise<ImageBrowser> {
+  if (!inTauri) return { path: '', parent: null, dirs: [], images: [] };
+  return invoke<ImageBrowser>('list_image_files', { dir: dir ?? null });
+}
+
+export async function readBackgroundImage(path: string): Promise<string> {
+  if (!inTauri) throw new Error(notInApp);
+  return invoke<string>('read_background_image', { path });
 }
